@@ -1,55 +1,69 @@
 # SILM — Sistema Integral de Laboratorios de Manufactura
 
-Sistema integral para la gestión, costos e inventario en laboratorios de manufactura aditiva e impresión 3D (SILM Flutter).
+**SILM** es una aplicación de escritorio multiplataforma (Linux, Windows y macOS) desarrollada en Flutter con base de datos PostgreSQL para **automatizar y simplificar la operación diaria de los encargados de laboratorios de impresión 3D y manufactura** en los campus del **TecNM (Tecnológico Nacional de México)**.
 
-## 🚀 Características Principales
-
-- **Gestión de Impresiones 3D**: Registro detallado de piezas, tiempos de impresión, cotización de costos, consumo de energía y filamento.
-- **Inventario Inteligente de Materiales**:
-  - Control de bobinas por material (PLA, PETG, ABS, TPU, Resina, etc.), color, marca y acabado.
-  - Registro de tara de bobinas y cálculo exacto de filamento neto mediante báscula.
-  - Alertas automáticas de bajo stock y bobinas agotadas.
-  - Ajustes rápidos de consumo ($\pm 50\text{ g}$).
-- **Catálogos y Parámetros Técnicos**: Temperaturas de boquilla/cama, densidades, diámetros ($1.75\text{ mm}$, $2.85\text{ mm}$) y costos por kilogramo.
-- **Analítica y Reportes**: Exportación de datos de consumos, historiales y reportes técnicos.
-- **Persistencia Local**: Base de datos SQLite integrada con alto rendimiento y funcionamiento offline.
+En lugar de llevar bitácoras en hojas de cálculo sueltas, calcular pesos y costos a mano o revisar carrete por carrete al final del semestre, SILM centraliza todo el flujo del laboratorio en un solo sistema: desde que llega un estudiante o docente con su archivo 3D, hasta el descuento automático de filamento y la generación de reportes institucionales.
 
 ---
 
-## 📁 Estructura del Repositorio
+## Cómo ayuda SILM en el día a día del laboratorio
+
+- **Captura automática desde el archivo del laminador (Drag & Drop)**:
+  El encargado solo arrastra el archivo exportado de **Bambu Studio** (`.gcode.3mf`, `.3mf`, `.gcode`), **Flashforge 5** (`.gx`, `.3mf`, `.gcode`) o **Cura Slicer** (`.gcode`, `.ufp`) al formulario de nueva impresión. El sistema lee los metadatos en memoria sin guardar el archivo y rellena automáticamente el nombre de la pieza, cantidad, tiempo estimado, impresora, gramos por filamento (incluyendo impresiones multicolor/AMS) y el carrete compatible en inventario.
+- **Descuento automático de inventario y control de bobinas**:
+  Cada orden registrada descuenta automáticamente los gramos consumidos del carrete seleccionado, soporta registro de tara para pesaje en báscula, clasifica el estado del almacén (*Stock óptimo*, *Atención requerida*, *Stock crítico*) y calcula la autonomía estimada en semanas.
+- **Análisis de Producción por ciclo semestral**:
+  Organiza automáticamente la actividad por semestres académicos (`ENE-MAY` y `AGO-DIC`), calcula la inversión acumulada en MXN, kilogramos consumidos, piezas fabricadas, evolución mensual, distribución de carga por impresora, proyectos de mayor demanda y desglose de comunidad atendida (estudiantes, docentes e investigadores), con comparativas porcentuales frente al semestre anterior.
+- **Historial Técnico y trazabilidad completa**:
+  Consulta rápida de órdenes con búsqueda instantánea, filtros por semestre y material, vista en lista o tarjetas, y detalle técnico completo por orden.
+- **Pedidos de material y exportación institucional**:
+  Gestión de solicitudes y pedidos de filamentos y consumibles con niveles de urgencia, además de exportación directa de bitácoras e inventario a **PDF**, **Excel** y **Word** listos para entregar informes de cierre de semestre.
+
+---
+
+## Estructura del Repositorio
 
 ```text
-├── NOTASS.txt                  # Requerimientos y notas de desarrollo
-├── .gitignore                  # Configuración de exclusión para control de versiones
-└── SILM_Flutter/               # Aplicación multiplataforma en Flutter
+├── README.md                       # Documentación principal del proyecto
+├── silm_database_completa.sql      # Esquema completo de la base de datos PostgreSQL
+├── iniciar_postgresql.sh           # Script de inicio del servicio PostgreSQL local
+├── detener_postgresql.sh           # Script para detener PostgreSQL
+├── estado_postgresql.sh            # Verificación de estado de PostgreSQL
+└── SILM_Flutter/                   # Aplicación multiplataforma en Flutter
     ├── lib/
-    │   ├── main.dart           # Entrada principal y autenticación
-    │   ├── screens.dart        # Vistas de usuario e interfaz gráfica
-    │   ├── models.dart         # Modelos de dominio y estructuras de datos
-    │   ├── database.dart       # Conexión y operaciones SQLite
-    │   ├── controllers.dart    # Lógica de negocio (ViewModels)
-    │   └── theme.dart          # Paleta de colores y diseño visual
-    ├── pubspec.yaml            # Dependencias del proyecto
-    └── ...
+    │   ├── main.dart               # Entrada principal, atajos de zoom y marco de ventana
+    │   ├── screens.dart            # Pantallas principales, formularios y vistas
+    │   ├── production_analytics_widgets.dart # Panel Análisis de Producción
+    │   ├── bambu_file_parser.dart  # Lector de metadatos 3D (Bambu, Flashforge 5, Cura)
+    │   ├── pedido_materiales.dart  # Módulo de pedidos de material y consumibles
+    │   ├── controllers.dart        # ViewModels y lógica de estado
+    │   ├── database.dart           # Conexión y consultas PostgreSQL
+    │   ├── models.dart             # Modelos de dominio
+    │   ├── theme.dart              # Paleta Jet Black / Claro y componentes compartidos
+    │   └── word_inventory_exporter.dart # Exportación de reportes
+    ├── linux/                      # Runner Linux (ventana sin bordes y redimensionable)
+    ├── windows/                    # Runner Windows
+    ├── macos/                      # Runner macOS
+    └── pubspec.yaml                # Dependencias del proyecto
 ```
 
 ---
 
-## 🛠️ Requisitos e Instalación
+## Requisitos y Ejecución
 
-1. **Requisitos**:
-   - Flutter SDK $\ge 3.3.0$
-   - Dart SDK
-   - Linux / Windows / Android SDK según la plataforma objetivo
+1. **Requisitos previos**:
+   - Flutter SDK >= 3.3.0 y Dart SDK
+   - PostgreSQL 16 (o compatible) con la base cargada desde `silm_database_completa.sql`
 
-2. **Ejecución del proyecto**:
+2. **Ejecución en desarrollo**:
    ```bash
    cd SILM_Flutter
    flutter pub get
-   flutter run
+   flutter run -d linux   # o windows / macos
    ```
 
 ---
 
-## 👤 Autor y Licencia
-Desarrollado para la gestión integral de laboratorios de manufactura aditiva 3D.
+## Propósito
+
+Proyecto orientado a modernizar y reducir la carga operativa de los laboratorios de manufactura aditiva e ingeniería del TecNM, brindando control técnico, transparencia en el uso de insumos y métricas confiables para toda la comunidad académica.
