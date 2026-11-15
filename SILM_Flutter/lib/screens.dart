@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:excel/excel.dart' as excel_pkg;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart' as share_plus;
+import 'bambu_file_parser.dart';
 import 'controllers.dart';
 import 'database.dart';
 import 'models.dart';
@@ -4404,6 +4406,9 @@ class _FormState extends State<PrintFormScreen> {
   ];
   late List<_MaterialForm> materials;
   bool _saving = false;
+  bool _isDraggingBambu = false;
+  BambuParsedPrint? _bambuParsed;
+  String? _bambuError;
 
   Set<int> _parseUnitsFromName(String name, int count, int maxCount) {
     final regExp = RegExp(r'#(\d+)');
@@ -4627,6 +4632,444 @@ class _FormState extends State<PrintFormScreen> {
     }
     if (_ownsInvVm) inventoryVm.dispose();
     super.dispose();
+  }
+
+  VoxelColor _closestVoxelColor(int colorValue) {
+    final r1 = (colorValue >> 16) & 0xFF;
+    final g1 = (colorValue >> 8) & 0xFF;
+    final b1 = colorValue & 0xFF;
+    VoxelColor best = voxelColorPalette.first;
+    int bestDist = 1 << 30;
+    for (final vc in voxelColorPalette) {
+      final r2 = (vc.value >> 16) & 0xFF;
+      final g2 = (vc.value >> 8) & 0xFF;
+      final b2 = vc.value & 0xFF;
+      final dist =
+          (r1 - r2) * (r1 - r2) + (g1 - g2) * (g1 - g2) + (b1 - b2) * (b1 - b2);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = vc;
+      }
+    }
+    return best;
+  }
+
+  int? _parseColorHexInt(String? hex) {
+    if (hex == null || hex.trim().isEmpty) return null;
+    var clean = hex.trim().replaceAll('#', '');
+    if (clean.length == 6) clean = 'FF$clean';
+    if (clean.length != 8) return null;
+    return int.tryParse(clean, radix: 16);
+  }
+
+  InventoryItem? _findMatchingSpool(
+      String materialType, int? targetColorValue) {
+    final candidates = inventoryVm.inventoryItems
+        .where((i) =>
+            i.stockActual > 0 &&
+            i.material.trim().toLowerCase() == materialType.trim().toLowerCase())
+        .toList();
+    if (candidates.isEmpty) return null;
+    if (targetColorValue == null) {
+      candidates.sort((a, b) => b.stockActual.compareTo(a.stockActual));
+      return candidates.first;
+    }
+    final r1 = (targetColorValue >> 16) & 0xFF;
+    final g1 = (targetColorValue >> 8) & 0xFF;
+    final b1 = targetColorValue & 0xFF;
+    InventoryItem best = candidates.first;
+    int bestDist = 1 << 30;
+    for (final item in candidates) {
+      final c = _parseColorHexInt(item.colorHex);
+      if (c == null) continue;
+      final r2 = (c >> 16) & 0xFF;
+      final g2 = (c >> 8) & 0xFF;
+      final b2 = c & 0xFF;
+      final dist =
+          (r1 - r2) * (r1 - r2) + (g1 - g2) * (g1 - g2) + (b1 - b2) * (b1 - b2);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = item;
+      }
+    }
+    return best;
+  }
+
+  void _applyBambuParsedPrint(BambuParsedPrint parsed) {
+    name.text = parsed.pieceName;
+    cantidad = math.max(1, parsed.pieceCount);
+    qtyController.text = '$cantidad';
+
+    if (parsed.hours > 0 || parsed.minutes > 0) {
+      printHoursController.text = parsed.hours > 0 ? '${parsed.hours}' : '';
+      printMinutesController.text =
+          parsed.minutes > 0 ? '${parsed.minutes}' : '';
+    }
+
+    // Impresora detectada
+    final model = parsed.printerModel?.trim() ?? '';
+    if (model.isNotEmpty) {
+      final lower = model.toLowerCase();
+      String matchedKey = 'custom';
+      if (lower.contains('a1 mini')) {
+        matchedKey = 'bambulab_a1_mini_combo';
+      } else if (lower.contains('h2c')) {
+        matchedKey = 'bambu_lab_h2c';
+      } else if (lower.contains('ender') && lower.contains('v3')) {
+        matchedKey = 'creality_ender_v3_se';
+      } else if (lower.contains('flashforge') || lower.contains('creator 3')) {
+        matchedKey = 'flashforge_creator_3_pro';
+      }
+      for (final e in printerEntries) {
+        e.dispose();
+      }
+      printerEntries = [
+        _PrinterFormEntry(
+          selectedKey: matchedKey,
+          selectedUnits: {1},
+          customName: matchedKey == 'custom' ? model : '',
+        ),
+      ];
+    }
+
+    // Filamentos detectados
+    if (parsed.filaments.isNotEmpty) {
+      for (final m in materials) {
+        m.dispose();
+      }
+      final mapped = <_MaterialForm>[];
+      for (final f in parsed.filaments) {
+        final safeType = types.contains(f.type) ? f.type : 'Otro';
+        final customT = types.contains(f.type) ? '' : f.type;
+        final spool = _findMatchingSpool(f.type, f.colorValue);
+        final closest =
+            f.colorValue != null ? _closestVoxelColor(f.colorValue!) : null;
+        final gramsPerPiece =
+            cantidad > 1 ? (f.grams / cantidad) : f.grams;
+        final spoolColorInt =
+            spool != null ? _parseColorHexInt(spool.colorHex) : null;
+        final fallbackBrand = parsed.sourceFormat.startsWith('Flashforge')
+            ? 'Flashforge'
+            : (parsed.sourceFormat.startsWith('Bambu')
+                ? 'Bambu Lab'
+                : 'Genérica');
+        mapped.add(
+          _MaterialForm(
+            safeType,
+            gramsPerPiece > 0 ? gramsPerPiece.toStringAsFixed(1) : '',
+            spoolColorInt ?? closest?.value ?? f.colorValue,
+            spool?.color ?? closest?.name ?? '',
+            true,
+            customType: customT,
+            brandText: spool?.brand ?? fallbackBrand,
+            finishText: spool?.finish ?? 'Estándar',
+            selectedSpoolId: spool?.id,
+          ),
+        );
+      }
+      materials = mapped;
+      _hasMaterialCombination = materials.length > 1;
+    }
+
+    // Especificaciones técnicas en notas (si el campo está vacío)
+    if (notes.text.trim().isEmpty) {
+      final specs = <String>[];
+      if (parsed.layerHeight != null) {
+        specs.add('Capa: ${parsed.layerHeight} mm');
+      }
+      if (parsed.nozzleDiameter != null) {
+        specs.add('Boquilla: ${parsed.nozzleDiameter} mm');
+      }
+      if (parsed.infillDensity != null && parsed.infillDensity!.isNotEmpty) {
+        specs.add('Relleno: ${parsed.infillDensity}');
+      }
+      if (specs.isNotEmpty) {
+        notes.text = 'Importado de ${parsed.sourceFormat} (${specs.join(' · ')})';
+      }
+    }
+
+    _bambuParsed = parsed;
+    _bambuError = null;
+  }
+
+  Future<void> _handleBambuBytes(String fileName, Uint8List bytes) async {
+    try {
+      final parsed = BambuFileParser.parseBytes(fileName, bytes);
+      if (!mounted) return;
+      setState(() => _applyBambuParsedPrint(parsed));
+      toast(
+        context,
+        parsed.isSliced
+            ? 'Archivo (${parsed.sourceFormat}) cargado: datos autorrellenados'
+            : 'Archivo sin laminar cargado (agrega tiempo y gramos)',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _bambuError = e.toString());
+      toast(context, 'No se pudo leer el archivo: $e', isError: true);
+    }
+  }
+
+  Future<void> _pickBambuFile() async {
+    try {
+      const typeGroup = XTypeGroup(
+        label: 'Archivos 3D (Bambu Studio, Flashforge 5, Cura)',
+        extensions: BambuFileParser.supportedExtensions,
+      );
+      final file = await openFile(acceptedTypeGroups: [typeGroup]);
+      if (file == null) return;
+      if (!BambuFileParser.isSupportedFileName(file.name)) {
+        if (!mounted) return;
+        setState(() {
+          _bambuError =
+              'Formato no compatible (${file.name}). Usa .3mf, .gcode.3mf, .gcode, .gx o .ufp.';
+        });
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      await _handleBambuBytes(file.name, bytes);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _bambuError = 'Error al abrir el archivo: $e');
+    }
+  }
+
+  Widget _buildBambuDropCard() {
+    final parsed = _bambuParsed;
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _isDraggingBambu = true),
+      onDragExited: (_) => setState(() => _isDraggingBambu = false),
+      onDragDone: (details) async {
+        setState(() => _isDraggingBambu = false);
+        if (details.files.isEmpty) return;
+        final dropped = details.files.first;
+        if (!BambuFileParser.isSupportedFileName(dropped.name)) {
+          setState(() {
+            _bambuError =
+                'Archivo "${dropped.name}" no compatible. Usa .3mf, .gcode.3mf, .gcode, .gx o .ufp.';
+          });
+          return;
+        }
+        final bytes = await dropped.readAsBytes();
+        await _handleBambuBytes(dropped.name, bytes);
+      },
+      child: InkWell(
+        onTap: _pickBambuFile,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: parsed == null ? 34 : 18,
+          ),
+          decoration: BoxDecoration(
+            color: _isDraggingBambu
+                ? accentPetrol.withValues(alpha: 0.08)
+                : surfaceElevated.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: _isDraggingBambu
+                  ? accentPetrol
+                  : (parsed != null
+                      ? accentPetrol.withValues(alpha: 0.55)
+                      : borderSubtle),
+              width: _isDraggingBambu ? 1.6 : 1.0,
+            ),
+          ),
+          child: parsed == null
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.description_outlined,
+                      size: 30,
+                      color: _isDraggingBambu ? accentPetrol : textSecondary,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _isDraggingBambu
+                          ? 'Suelta el archivo para cargar los datos'
+                          : 'Arrastra aquí tu archivo 3D para autocompletar',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'O ',
+                          style: TextStyle(color: textSecondary, fontSize: 13),
+                        ),
+                        MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            onTap: _pickBambuFile,
+                            child: const Text(
+                              'selecciona tu archivo',
+                              style: TextStyle(
+                                color: accentPetrol,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          ' (.3mf, .gcode, .gx, .ufp · Bambu Studio, Flashforge 5, Cura)',
+                          style: TextStyle(color: textMuted, fontSize: 12.5),
+                        ),
+                      ],
+                    ),
+                    if (_bambuError != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _bambuError!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: semanticDanger,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (parsed.thumbnailBytes != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(
+                          parsed.thumbnailBytes!,
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 56,
+                            height: 56,
+                            color: surfaceElevated,
+                            child: const Icon(Icons.view_in_ar_rounded,
+                                color: accentPetrol),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                    ] else ...[
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: accentPetrol.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.check_circle_outline_rounded,
+                            color: accentPetrol, size: 22),
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  parsed.fileName,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: textPrimary,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: (parsed.isSliced
+                                          ? semanticSuccess
+                                          : semanticWarning)
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  parsed.isSliced
+                                      ? parsed.sourceFormat
+                                      : 'Sin laminar',
+                                  style: TextStyle(
+                                    color: parsed.isSliced
+                                        ? semanticSuccess
+                                        : semanticWarning,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            [
+                              if (parsed.totalGrams > 0)
+                                '${parsed.totalGrams.toStringAsFixed(1)} g',
+                              if (parsed.hours > 0 || parsed.minutes > 0)
+                                '${parsed.hours}h ${parsed.minutes}m',
+                              if (parsed.printerModel != null)
+                                parsed.printerModel!,
+                              '${parsed.pieceCount} pza(s)',
+                              if (parsed.filaments.isNotEmpty)
+                                parsed.filaments
+                                    .map((f) => '${f.type} (${f.grams}g)')
+                                    .join(' + '),
+                            ].join(' · '),
+                            style: TextStyle(
+                              color: textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                          if (!parsed.isSliced) ...[
+                            const SizedBox(height: 3),
+                            const Text(
+                              'Este .3mf no incluye datos de laminado; revisa y completa tiempo y gramos abajo.',
+                              style: TextStyle(
+                                color: semanticWarning,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: _pickBambuFile,
+                      child: const Text('Cambiar'),
+                    ),
+                    IconButton(
+                      tooltip: 'Quitar archivo',
+                      icon: Icon(Icons.close_rounded,
+                          size: 18, color: textSecondary),
+                      onPressed: () => setState(() {
+                        _bambuParsed = null;
+                        _bambuError = null;
+                      }),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
   }
 
   Widget _buildRequesterPanel() => formCard(
@@ -5369,6 +5812,8 @@ class _FormState extends State<PrintFormScreen> {
                           constraints: const BoxConstraints(maxWidth: 500),
                           child: _buildLiveConsumptionSummary(),
                         ),
+                        const SizedBox(height: 18),
+                        _buildBambuDropCard(),
                       ],
                     ),
                   ),
