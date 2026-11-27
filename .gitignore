@@ -36,6 +36,12 @@ migrate_working_dir/
 .idea/
 .widget_preview/
 
+# Local inventory data and workspace configuration
+/.vscode/
+/SILM_Flutter/.silm_templates/
+/SILM_Flutter/assets/INVENTARIO_LABORATORIO_3D_oct_dic1_reparado.docx
+/SILM_Flutter/assets/inventory_template_reference.png
+
 # Android Studio will place build artifacts here
 **/android/app/debug
 **/android/app/profile

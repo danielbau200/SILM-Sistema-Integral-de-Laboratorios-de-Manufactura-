@@ -30,6 +30,28 @@ class WordInventoryReportConfig {
   });
 }
 
+class InventoryReportRow {
+  final String cantidad;
+  final String ubicacion;
+  final String descripcion;
+
+  const InventoryReportRow({
+    required this.cantidad,
+    required this.ubicacion,
+    required this.descripcion,
+  });
+}
+
+class WordInventoryReportRows {
+  final List<InventoryReportRow> sealed;
+  final List<InventoryReportRow> inUse;
+
+  const WordInventoryReportRows({
+    required this.sealed,
+    required this.inUse,
+  });
+}
+
 class WordInventoryExporter {
   static const List<String> spanishMonths = [
     'enero',
@@ -117,8 +139,145 @@ class WordInventoryExporter {
         '</w:tr>';
   }
 
+  static String? _replaceParagraphText(
+      String xml, String needle, String replacement) {
+    final paragraphs =
+        RegExp(r'<w:p(?:\s[^>]*)?>[\s\S]*?</w:p>').allMatches(xml);
+    for (final paragraphMatch in paragraphs) {
+      final paragraph = paragraphMatch.group(0)!;
+      if (!paragraph.contains(needle)) continue;
+
+      var replaced = false;
+      final updatedParagraph = paragraph.replaceAllMapped(
+        RegExp(r'(<w:t[^>]*>)([\s\S]*?)(</w:t>)'),
+        (match) {
+          final text = match.group(2)!;
+          if (!replaced && text.contains(needle)) {
+            replaced = true;
+            final prefix = text.substring(0, text.indexOf(needle));
+            return '${match.group(1)}${_xmlEscape('$prefix$replacement')}${match.group(3)}';
+          }
+          if (replaced) {
+            return '${match.group(1)}${match.group(3)}';
+          }
+          return match.group(0)!;
+        },
+      );
+      if (!replaced) return null;
+      return xml.replaceRange(
+          paragraphMatch.start, paragraphMatch.end, updatedParagraph);
+    }
+    return null;
+  }
+
   static Future<Uint8List> _loadTemplateBytes() async {
     return InstitutionalSettings.instance.getWordTemplateBytes();
+  }
+
+
+  static WordInventoryReportRows buildInventoryReportRows(
+      List<InventoryItem> items) {
+    final activeItems = items.where((i) => i.stockActual > 0.001).toList();
+    final sealedItems = activeItems.where((i) => i.isSellado).toList();
+    final inUseItems = activeItems.where((i) => i.isEnUso).toList();
+
+    final sealedGroupMap = <String, List<InventoryItem>>{};
+    for (final item in sealedItems) {
+      final key =
+          '${item.material.trim().toUpperCase()}__${item.color.trim().toUpperCase()}__${item.brand.trim().toUpperCase()}__${item.effectiveLocation.toUpperCase()}';
+      sealedGroupMap.putIfAbsent(key, () => []).add(item);
+    }
+
+    final sealedRows = <InventoryReportRow>[];
+    if (sealedGroupMap.isEmpty) {
+      sealedRows.add(const InventoryReportRow(
+        cantidad: '-',
+        ubicacion: 'CMI',
+        descripcion: 'SIN MATERIAL SELLADO EN INVENTARIO',
+      ));
+    } else {
+      for (final entry in sealedGroupMap.entries) {
+        final group = entry.value;
+        final sample = group.first;
+        final count = group.length;
+        final totalGrams = group.fold<double>(0.0, (sum, i) => sum + i.stockActual);
+
+        String cantidadStr;
+        if (sample.stockInicial == 1000 && count >= 1) {
+          cantidadStr = '$count KG.';
+        } else if (totalGrams >= 1000 && totalGrams % 1000 == 0) {
+          cantidadStr = '${(totalGrams / 1000).toInt()} KG.';
+        } else if (count == 1 && totalGrams < 1000) {
+          cantidadStr = '1 PZA.';
+        } else {
+          cantidadStr = '$count PZAS.';
+        }
+
+        var desc = '${sample.material.toUpperCase()} ${sample.color.toUpperCase()}';
+        final brandClean = sample.brand.trim();
+        final genericBrand = 'gen${String.fromCharCode(233)}rica';
+        if (brandClean.isNotEmpty &&
+            brandClean.toLowerCase() != genericBrand &&
+            brandClean.toLowerCase() != 'generica') {
+          desc = '${sample.material.toUpperCase()} ${brandClean.toUpperCase()} ${sample.color.toUpperCase()}';
+        }
+        final standardFinish = 'est${String.fromCharCode(225)}ndar';
+        if (sample.finish.trim().isNotEmpty &&
+            sample.finish.toLowerCase() != standardFinish &&
+            sample.finish.toLowerCase() != 'estandar') {
+          desc += ' (${sample.finish.toUpperCase()})';
+        }
+        if (sample.stockInicial < 1000 && count > 1) {
+          desc = '${sample.stockInicial.toInt()} GRAMOS DE FILAMENTO $desc';
+        }
+
+        sealedRows.add(InventoryReportRow(
+          cantidad: cantidadStr,
+          ubicacion: sample.effectiveLocation,
+          descripcion: desc,
+        ));
+      }
+    }
+
+    final inUseRows = <InventoryReportRow>[];
+    if (inUseItems.isEmpty) {
+      inUseRows.add(const InventoryReportRow(
+        cantidad: '-',
+        ubicacion: 'CMI',
+        descripcion: 'SIN MATERIAL EN USO ACTUALMENTE',
+      ));
+    } else {
+      for (final item in inUseItems) {
+        final g = item.stockActual % 1 == 0
+            ? item.stockActual.toInt().toString()
+            : item.stockActual.toStringAsFixed(0);
+        var desc = '$g G DE ${item.material.toUpperCase()} ${item.color.toUpperCase()}';
+        final brandClean = item.brand.trim();
+        final genericBrand = 'gen${String.fromCharCode(233)}rica';
+        if (brandClean.isNotEmpty &&
+            brandClean.toLowerCase() != genericBrand &&
+            brandClean.toLowerCase() != 'generica') {
+          desc += ' (MARCA:${brandClean.toUpperCase()})';
+        }
+        final standardFinish = 'est${String.fromCharCode(225)}ndar';
+        if (item.finish.trim().isNotEmpty &&
+            item.finish.toLowerCase() != standardFinish &&
+            item.finish.toLowerCase() != 'estandar') {
+          desc += ' [${item.finish.toUpperCase()}]';
+        }
+
+        inUseRows.add(InventoryReportRow(
+          cantidad: '1 PZA.',
+          ubicacion: item.effectiveLocation,
+          descripcion: desc,
+        ));
+      }
+    }
+
+    return WordInventoryReportRows(
+      sealed: List.unmodifiable(sealedRows),
+      inUse: List.unmodifiable(inUseRows),
+    );
   }
 
   /// Genera los bytes de un documento .docx oficial de inventario de laboratorio
@@ -165,15 +324,16 @@ class WordInventoryExporter {
     final monthName = spanishMonths[reportConfig.date.month - 1];
     final dateStr =
         'Ciudad Madero, Tamaulipas, ${reportConfig.date.day}/$monthName/${reportConfig.date.year}';
-    xml = xml.replaceFirst(
-        RegExp(r'Ciudad Madero, Tamaulipas, [^<]+'), dateStr);
+    xml = _replaceParagraphText(
+            xml, 'Ciudad Madero, Tamaulipas, ', dateStr) ??
+        xml.replaceFirst(RegExp(r'Ciudad Madero, Tamaulipas, [^<]+'), dateStr);
 
     // 2. Número de Oficio
     final oficioFinal = reportConfig.oficioNo.trim().isNotEmpty
         ? reportConfig.oficioNo.trim()
         : 'OFICIO No.: P. XXXX/${reportConfig.date.year}';
-    xml = xml.replaceFirst(
-        RegExp(r'OFICIO No\.: [^<]+'), oficioFinal);
+    xml = _replaceParagraphText(xml, 'OFICIO No.: P. ', oficioFinal) ??
+        xml.replaceFirst(RegExp(r'OFICIO No\.: [^<]+'), oficioFinal);
 
     // Reemplazo dinámico de autoridades y firmas oficiales
     if (reportConfig.directorName.isNotEmpty) {
@@ -208,117 +368,24 @@ class WordInventoryExporter {
     }
 
     // 3. Separación de materiales en Sellado y En Uso
-    final activeItems = items.where((i) => i.stockActual > 0.001).toList();
+    final reportRows = buildInventoryReportRows(items);
+    final sealedRowsXml = reportRows.sealed
+        .map((row) => _buildRowXml(
+              numId: 14,
+              cantidad: row.cantidad,
+              ubicacion: row.ubicacion,
+              descripcion: row.descripcion,
+            ))
+        .toList();
+    final inUseRowsXml = reportRows.inUse
+        .map((row) => _buildRowXml(
+              numId: 12,
+              cantidad: row.cantidad,
+              ubicacion: row.ubicacion,
+              descripcion: row.descripcion,
+            ))
+        .toList();
 
-    // Material sellado: cerrado, nuevo, stockActual >= stockInicial y no marcado enUso
-    final sealedItems = activeItems.where((i) => i.isSellado).toList();
-
-    // Material en uso: abierto, en uso o consumido parcialmente
-    final inUseItems = activeItems.where((i) => i.isEnUso).toList();
-
-    // --- TABLA 1: Material Sellado ---
-    // Agrupamos carretes idénticos (mismo material, color, marca y ubicación)
-    final sealedGroupMap = <String, List<InventoryItem>>{};
-    for (final item in sealedItems) {
-      final key =
-          '${item.material.trim().toUpperCase()}__${item.color.trim().toUpperCase()}__${item.brand.trim().toUpperCase()}__${item.effectiveLocation.toUpperCase()}';
-      sealedGroupMap.putIfAbsent(key, () => []).add(item);
-    }
-
-    final sealedRowsXml = <String>[];
-    if (sealedGroupMap.isEmpty) {
-      sealedRowsXml.add(_buildRowXml(
-        numId: 14,
-        cantidad: '-',
-        ubicacion: 'CMI',
-        descripcion: 'SIN MATERIAL SELLADO EN INVENTARIO',
-      ));
-    } else {
-      for (final entry in sealedGroupMap.entries) {
-        final group = entry.value;
-        final sample = group.first;
-        final count = group.length;
-        final totalGrams = group.fold<double>(0.0, (sum, i) => sum + i.stockActual);
-
-        // Cantidad formateada como en la plantilla:
-        // Ej: '5 KG.', '1 KG.', '4 PZAS.'
-        String cantidadStr;
-        if (sample.stockInicial == 1000 && count >= 1) {
-          cantidadStr = '$count KG.';
-        } else if (totalGrams >= 1000 && totalGrams % 1000 == 0) {
-          cantidadStr = '${(totalGrams / 1000).toInt()} KG.';
-        } else if (count == 1 && totalGrams < 1000) {
-          cantidadStr = '1 PZA.';
-        } else {
-          cantidadStr = '$count PZAS.';
-        }
-
-        // Descripción: 'PLA BLANCO +', 'PLA SNULU NEGRO', 'PLA ELEGOO AMARILLO', 'PETG VERDE'
-        var desc = '${sample.material.toUpperCase()} ${sample.color.toUpperCase()}';
-        final brandClean = sample.brand.trim();
-        if (brandClean.isNotEmpty &&
-            brandClean.toLowerCase() != 'genérica' &&
-            brandClean.toLowerCase() != 'generica') {
-          desc = '${sample.material.toUpperCase()} ${brandClean.toUpperCase()} ${sample.color.toUpperCase()}';
-        }
-        if (sample.finish.trim().isNotEmpty &&
-            sample.finish.toLowerCase() != 'estándar' &&
-            sample.finish.toLowerCase() != 'estandar') {
-          desc += ' (${sample.finish.toUpperCase()})';
-        }
-        if (sample.stockInicial < 1000 && count > 1) {
-          desc = '${sample.stockInicial.toInt()} GRAMOS DE FILAMENTO $desc';
-        }
-
-        sealedRowsXml.add(_buildRowXml(
-          numId: 14,
-          cantidad: cantidadStr,
-          ubicacion: sample.effectiveLocation,
-          descripcion: desc,
-        ));
-      }
-    }
-
-    // --- TABLA 2: Material En Uso ---
-    // En la plantilla se listan individualmente:
-    // '1 PZA.' | 'CMI' | '200 G DE PLA+ BLANCO'
-    // '1 PZA.' | 'CMI' | '500 G DE PLA AMARILLO (MARCA:FUTUR3D)'
-    final inUseRowsXml = <String>[];
-    if (inUseItems.isEmpty) {
-      inUseRowsXml.add(_buildRowXml(
-        numId: 12,
-        cantidad: '-',
-        ubicacion: 'CMI',
-        descripcion: 'SIN MATERIAL EN USO ACTUALMENTE',
-      ));
-    } else {
-      for (final item in inUseItems) {
-        final g = item.stockActual % 1 == 0
-            ? item.stockActual.toInt().toString()
-            : item.stockActual.toStringAsFixed(0);
-        var desc = '$g G DE ${item.material.toUpperCase()} ${item.color.toUpperCase()}';
-        final brandClean = item.brand.trim();
-        if (brandClean.isNotEmpty &&
-            brandClean.toLowerCase() != 'genérica' &&
-            brandClean.toLowerCase() != 'generica') {
-          desc += ' (MARCA:${brandClean.toUpperCase()})';
-        }
-        if (item.finish.trim().isNotEmpty &&
-            item.finish.toLowerCase() != 'estándar' &&
-            item.finish.toLowerCase() != 'estandar') {
-          desc += ' [${item.finish.toUpperCase()}]';
-        }
-
-        inUseRowsXml.add(_buildRowXml(
-          numId: 12,
-          cantidad: '1 PZA.',
-          ubicacion: item.effectiveLocation,
-          descripcion: desc,
-        ));
-      }
-    }
-
-    // 4. Inserción de filas en las 2 tablas en document.xml
     final tblMatches =
         RegExp(r'<w:tbl(?:[\s\S]*?)<\/w:tbl>').allMatches(xml).toList();
     if (tblMatches.length >= 2) {

@@ -18,7 +18,8 @@ class SILMApp extends StatefulWidget {
 
 class _SILMAppState extends State<SILMApp> {
   bool _authenticated = false;
-  bool _isDarkMode = true;
+  String _userEmail = '';
+  bool _isDarkMode = false;
   double _zoomFactor = 1.0;
   bool _showZoomBadge = false;
   Timer? _zoomBadgeTimer;
@@ -30,6 +31,7 @@ class _SILMAppState extends State<SILMApp> {
   @override
   void initState() {
     super.initState();
+    setVoxelDarkMode(_isDarkMode);
     HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvent);
   }
 
@@ -199,6 +201,7 @@ class _SILMAppState extends State<SILMApp> {
       },
       home: _authenticated
           ? HomeScreen(
+              userEmail: _userEmail,
               isDarkMode: _isDarkMode,
               onThemeModeChanged: (isDarkMode) {
                 setState(() => _isDarkMode = isDarkMode);
@@ -207,7 +210,13 @@ class _SILMAppState extends State<SILMApp> {
               onLogout: () => setState(() => _authenticated = false),
             )
           : LoginScreen(
-              onLoginSuccess: () => setState(() => _authenticated = true)),
+              onLoginSuccess: (userEmail) {
+                setState(() {
+                  _userEmail = userEmail;
+                  _authenticated = true;
+                });
+              },
+            ),
     );
   }
 }

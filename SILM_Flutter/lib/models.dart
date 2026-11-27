@@ -2,6 +2,7 @@ import 'dart:convert';
 
 class MaterialData {
   String type;
+
   /// Gramos consumidos POR UNIDAD de pieza individual
   double grams;
   int color;
@@ -104,15 +105,15 @@ class PrintRecord {
       materials.fold(0.0, (sum, m) => sum + (m.grams * cantidad));
 
   /// Consumo de filamento por unidad individual = suma de materiales de una pieza
-  double get unitGrams =>
-      materials.fold(0.0, (sum, m) => sum + m.grams);
+  double get unitGrams => materials.fold(0.0, (sum, m) => sum + m.grams);
 
   Map<String, dynamic> toMap() => {
         'id': id == 0 ? null : id,
         'pieceType': pieceType,
         'figureCategory': figureCategory,
         'date': date,
-        'materials': jsonEncode(materials.map((item) => item.toJson()).toList()),
+        'materials':
+            jsonEncode(materials.map((item) => item.toJson()).toList()),
         'notes': notes,
         'printerName': printerName,
         'printerCount': printerCount,
@@ -132,7 +133,8 @@ class PrintRecord {
         figureCategory: map['figureCategory'] as String,
         date: map['date'] as int,
         materials: (jsonDecode(map['materials'] as String) as List)
-            .map((item) => MaterialData.fromJson(Map<String, dynamic>.from(item)))
+            .map((item) =>
+                MaterialData.fromJson(Map<String, dynamic>.from(item)))
             .toList(),
         notes: map['notes'] as String?,
         printerName: map['printerName'] as String?,
@@ -147,6 +149,7 @@ class PrintRecord {
         projectName: map['projectName'] as String?,
       );
 }
+
 class InventoryItem {
   String id;
   String material;
@@ -190,10 +193,14 @@ class InventoryItem {
       stockInicial > 0 ? (stockActual / stockInicial).clamp(0.0, 1.0) : 0.0;
   bool get isLowStock => stockInicial <= 0 || remainingRatio <= 0.2;
   bool get isDepleted => stockActual <= 0.001;
-  bool get isEnUso => enUso || (stockActual < stockInicial && stockActual > 0.001);
-  bool get isSellado => !isEnUso && stockActual >= stockInicial && stockActual > 0.001;
+  bool get isEnUso =>
+      enUso || (stockActual < stockInicial && stockActual > 0.001);
+  bool get isSellado =>
+      !isEnUso && stockActual >= stockInicial && stockActual > 0.001;
   String get effectiveLocation =>
-      (location != null && location!.trim().isNotEmpty) ? location!.trim() : 'CMI';
+      (location != null && location!.trim().isNotEmpty)
+          ? location!.trim()
+          : 'CMI';
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -271,6 +278,147 @@ class InventoryItem {
     );
   }
 }
-class MaterialCatalogItem { final String nombre; final bool esPersonalizado; MaterialCatalogItem(this.nombre, [this.esPersonalizado = true]); Map<String, dynamic> toMap() => {'nombre': nombre, 'esPersonalizado': esPersonalizado ? 1 : 0}; }
-class ColorCatalogItem { final String nombre, hex; final bool esPersonalizado; ColorCatalogItem(this.nombre, this.hex, [this.esPersonalizado = true]); Map<String, dynamic> toMap() => {'nombre': nombre, 'hex': hex, 'esPersonalizado': esPersonalizado ? 1 : 0}; }
-class MonthlyStats { final String monthLabel; final double totalGrams; final int pieceCount; final int sortKey; MonthlyStats(this.monthLabel, this.totalGrams, this.pieceCount, this.sortKey); }
+
+enum ExternalMaterialStatus { pending, keptOutside }
+
+class ExternalMaterial {
+  final String id;
+  final String material;
+  final String color;
+  final String colorHex;
+  final String brand;
+  final double grams;
+  final double initialGrams;
+  final String finish;
+  final double price;
+  final double tareWeight;
+  final double diameter;
+  final int? tempNozzle;
+  final int? tempBed;
+  final bool enUso;
+  final String? source;
+  final String? notes;
+  final int createdAt;
+  final ExternalMaterialStatus status;
+
+  ExternalMaterial({
+    String? id,
+    required this.material,
+    required this.color,
+    this.colorHex = '#888887',
+    this.brand = 'Genérica',
+    required this.grams,
+    double? initialGrams,
+    this.finish = 'Estándar',
+    this.price = 0,
+    this.tareWeight = 0,
+    this.diameter = 1.75,
+    this.tempNozzle,
+    this.tempBed,
+    this.enUso = false,
+    this.source,
+    this.notes,
+    int? createdAt,
+    this.status = ExternalMaterialStatus.pending,
+  })  : id = id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+        initialGrams = initialGrams ?? grams,
+        createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  ExternalMaterial copyWith({ExternalMaterialStatus? status}) =>
+      ExternalMaterial(
+        id: id,
+        material: material,
+        color: color,
+        colorHex: colorHex,
+        brand: brand,
+        grams: grams,
+        initialGrams: initialGrams,
+        finish: finish,
+        price: price,
+        tareWeight: tareWeight,
+        diameter: diameter,
+        tempNozzle: tempNozzle,
+        tempBed: tempBed,
+        enUso: enUso,
+        source: source,
+        notes: notes,
+        createdAt: createdAt,
+        status: status ?? this.status,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'material': material,
+        'color': color,
+        'colorHex': colorHex,
+        'brand': brand,
+        'grams': grams,
+        'initialGrams': initialGrams,
+        'finish': finish,
+        'price': price,
+        'tareWeight': tareWeight,
+        'diameter': diameter,
+        'tempNozzle': tempNozzle,
+        'tempBed': tempBed,
+        'enUso': enUso,
+        'source': source,
+        'notes': notes,
+        'createdAt': createdAt,
+        'status': status.name,
+      };
+
+  factory ExternalMaterial.fromMap(Map<String, dynamic> map) {
+    final savedStatus = map['status'] as String?;
+    return ExternalMaterial(
+      id: map['id'] as String,
+      material: map['material'] as String,
+      color: map['color'] as String,
+      colorHex: map['colorHex'] as String? ?? '#888887',
+      brand: map['brand'] as String? ?? 'Genérica',
+      grams: (map['grams'] as num).toDouble(),
+      initialGrams: (map['initialGrams'] as num?)?.toDouble() ??
+          (map['grams'] as num).toDouble(),
+      finish: map['finish'] as String? ?? 'Estándar',
+      price: (map['price'] as num?)?.toDouble() ?? 0,
+      tareWeight: (map['tareWeight'] as num?)?.toDouble() ?? 0,
+      diameter: (map['diameter'] as num?)?.toDouble() ?? 1.75,
+      tempNozzle: (map['tempNozzle'] as num?)?.toInt(),
+      tempBed: (map['tempBed'] as num?)?.toInt(),
+      enUso: map['enUso'] as bool? ?? false,
+      source: map['source'] as String?,
+      notes: map['notes'] as String?,
+      createdAt: (map['createdAt'] as num?)?.toInt(),
+      status: ExternalMaterialStatus.values.firstWhere(
+        (value) => value.name == savedStatus,
+        orElse: () => ExternalMaterialStatus.pending,
+      ),
+    );
+  }
+}
+
+class MaterialCatalogItem {
+  final String nombre;
+  final bool esPersonalizado;
+  MaterialCatalogItem(this.nombre, [this.esPersonalizado = true]);
+  Map<String, dynamic> toMap() =>
+      {'nombre': nombre, 'esPersonalizado': esPersonalizado ? 1 : 0};
+}
+
+class ColorCatalogItem {
+  final String nombre, hex;
+  final bool esPersonalizado;
+  ColorCatalogItem(this.nombre, this.hex, [this.esPersonalizado = true]);
+  Map<String, dynamic> toMap() => {
+        'nombre': nombre,
+        'hex': hex,
+        'esPersonalizado': esPersonalizado ? 1 : 0
+      };
+}
+
+class MonthlyStats {
+  final String monthLabel;
+  final double totalGrams;
+  final int pieceCount;
+  final int sortKey;
+  MonthlyStats(this.monthLabel, this.totalGrams, this.pieceCount, this.sortKey);
+}

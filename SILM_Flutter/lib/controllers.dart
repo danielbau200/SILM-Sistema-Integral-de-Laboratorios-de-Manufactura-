@@ -192,6 +192,7 @@ class PrintViewModel extends ChangeNotifier {
 class InventoryViewModel extends ChangeNotifier {
   final AppDatabase db;
   List<InventoryItem> inventoryItems = [];
+  List<ExternalMaterial> externalMaterials = [];
   List<MaterialCatalogItem> materialCatalog = [];
   List<ColorCatalogItem> colorCatalog = [];
   String? error;
@@ -231,11 +232,13 @@ class InventoryViewModel extends ChangeNotifier {
   Future<void> refresh() async {
     try {
       final items = await db.inventory();
+      final external = await db.externalMaterials();
       final materials = await db.materialCatalog();
       final colors = await db.colorCatalog();
       if (_disposed) return;
       error = null;
       inventoryItems = items;
+      externalMaterials = external;
       materialCatalog = materials;
       colorCatalog = colors;
       notifyListeners();
@@ -477,6 +480,50 @@ class InventoryViewModel extends ChangeNotifier {
     await db.insertItem(item);
     await db.insertMaterial(MaterialCatalogItem(item.material));
     await db.insertColor(ColorCatalogItem(item.color, item.colorHex));
+    await refresh();
+  }
+
+  Future<void> addExternalMaterial(ExternalMaterial item) async {
+    await db.insertExternalMaterial(item);
+    await refresh();
+  }
+
+  Future<void> keepExternalMaterialOutside(ExternalMaterial item) async {
+    await db.keepExternalMaterialOutside(item.id);
+    await refresh();
+  }
+
+  Future<void> discardExternalMaterial(ExternalMaterial item) async {
+    await db.deleteExternalMaterial(item.id);
+    await refresh();
+  }
+
+  Future<void> addExternalMaterialToInventory(
+    ExternalMaterial external,
+  ) async {
+    final externalNotes = <String>[
+      if (external.source?.trim().isNotEmpty == true)
+        'Procedencia externa: ${external.source!.trim()}',
+      if (external.notes?.trim().isNotEmpty == true) external.notes!.trim(),
+    ];
+    final item = InventoryItem(
+      material: external.material,
+      color: external.color,
+      colorHex: external.colorHex,
+      stockActual: external.grams,
+      stockInicial: external.initialGrams,
+      brand: external.brand,
+      finish: external.finish,
+      price: external.price,
+      tareWeight: external.tareWeight,
+      diameter: external.diameter,
+      tempNozzle: external.tempNozzle,
+      tempBed: external.tempBed,
+      enUso: external.enUso,
+      notes: externalNotes.isEmpty ? null : externalNotes.join(' · '),
+      location: 'CMI',
+    );
+    await db.moveExternalMaterialToInventory(external, item);
     await refresh();
   }
 

@@ -14,6 +14,24 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
 
+  test('Las cuentas institucionales de administrador inician sesion', () {
+    final auth = AuthViewModel();
+    expect(auth.login('admin', 'admin123'), isTrue);
+    expect(auth.login('admin@silm.com', 'admin123'), isTrue);
+    expect(auth.login('admin@voxel.com', 'admin123'), isTrue);
+  });
+
+  testWidgets('El administrador muestra un nombre generico al iniciar sesion',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const VoxelcostApp());
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'admin');
+    await tester.enterText(fields.at(1), 'admin123');
+    await tester.tap(find.text('ACCEDER AL TALLER'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hola, Administrador'), findsOneWidget);
+  });
+
   testWidgets('Verifica el conmutador y el modo oscuro global',
       (WidgetTester tester) async {
     await tester.pumpWidget(const SILMApp());
@@ -28,39 +46,40 @@ void main() {
     await tester.tap(find.text('ACCEDER AL TALLER'));
     await tester.pumpAndSettle();
 
-    expect(find.text('¡BIENVENIDO!'), findsOneWidget);
+    expect(find.text('Hola, Administrador'), findsOneWidget);
     await tester.tap(find.byType(SidebarToggleIcon).first);
     await tester.pumpAndSettle();
 
-    expect(find.text('OPERATIVO'), findsNothing);
     expect(
-      find.byWidgetPredicate(
-        (widget) => widget is SidebarToggleIcon && widget.color == accentPetrol,
-      ),
+      find.text('MÓDULOS DE GESTIÓN'),
       findsOneWidget,
     );
-    expect(find.byTooltip('Activar modo oscuro'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Activar modo oscuro'));
+    await tester.tap(find.text('Administrador'));
     await tester.pumpAndSettle();
-    expect(bgBase, const Color(0xFF111318));
-    expect(surfaceCard, const Color(0xFF1B1E25));
-    expect(textPrimary, const Color(0xFFF1F3F6));
+    expect(find.text('Cambiar a Modo Oscuro'), findsOneWidget);
+
+    await tester.tap(find.text('Cambiar a Modo Oscuro'));
+    await tester.pumpAndSettle();
+    expect(bgBase, const Color(0xFF0C0D0E));
+    expect(surfaceCard, const Color(0xFF141416));
+    expect(textPrimary, const Color(0xFFF4F4F5));
     expect(voxelTheme().brightness, Brightness.dark);
-    expect(find.byTooltip('Activar modo claro'), findsOneWidget);
+    expect(isVoxelDarkMode, isTrue);
 
     await tester.tap(find.text('Registro de Impresiones'));
     await tester.pumpAndSettle();
-    expect(find.text('HISTORIAL TÉCNICO'), findsOneWidget);
+    expect(find.text('Historial Técnico'), findsOneWidget);
     expect(
       tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
-      const Color(0xFF111318),
+      const Color(0xFF0C0D0E),
     );
     await tester.tap(find.byType(SidebarToggleIcon).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Activar modo claro'));
+    await tester.tap(find.text('Administrador'));
     await tester.pumpAndSettle();
-    expect(bgBase, const Color(0xFFF5F5F7));
+    await tester.tap(find.text('Cambiar a Modo Claro'));
+    await tester.pumpAndSettle();
+    expect(bgBase, const Color(0xFFF6F8FA));
   });
 
   testWidgets('Verifica tokens de color y tema industrial',
@@ -95,7 +114,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ANÁLISIS DE PRODUCCIÓN'), findsOneWidget);
+    expect(find.text('Análisis de Producción'), findsOneWidget);
     expect(find.text('MATERIAL CONSUMIDO'), findsOneWidget);
     expect(find.text('PIEZAS FABRICADAS'), findsOneWidget);
     expect(find.text('VALOR EN MATERIAL'), findsNothing);
@@ -398,18 +417,11 @@ void main() {
       ValueKey('urgency_order_$orderDraftId'),
     );
     expect(tester.getSize(orderUrgencyDropdown).width, 400);
-    final orderUrgencyType = find.byKey(
-      ValueKey('order_urgency_type_$orderDraftId'),
-    );
     final orderUrgencyDetails = find.byKey(
       ValueKey('order_urgency_details_$orderDraftId'),
     );
     final orderCost = find.byKey(ValueKey('order_cost_$orderDraftId'));
-    expect(
-      tester.getSize(orderUrgencyType).width,
-      tester.getSize(orderUrgencyDetails).width,
-    );
-    expect(tester.getSize(orderUrgencyType).width, lessThan(500));
+    expect(tester.getSize(orderUrgencyDetails).width, greaterThan(500));
     expect(
       tester
           .getSize(find.byKey(ValueKey('order_cost_container_$orderDraftId')))
@@ -427,49 +439,86 @@ void main() {
       'https://example.com/product',
     );
 
-    expect(find.text('Urgencia en el laboratorio'), findsNWidgets(5));
-    expect(find.text('Tipo de urgencia'), findsOneWidget);
-    expect(find.text('Urgencia en texto'), findsNWidgets(2));
+    expect(
+        find.byKey(const ValueKey('show_consumables_button')), findsOneWidget);
+    expect(find.text('Consumibles'), findsNothing);
+    final showConsumablesButton =
+        find.byKey(const ValueKey('show_consumables_button'));
+    final addOrderDraftButton = find.byKey(const ValueKey('add_order_draft_0'));
+    expect(find.text('Agregar consumibles'), findsOneWidget);
+    expect(tester.getSize(addOrderDraftButton).width, 220);
+    expect(tester.getSize(showConsumablesButton).width, 220);
+    expect(tester.getSize(addOrderDraftButton).height, 40);
+    expect(tester.getSize(showConsumablesButton).height, 40);
+    expect(
+      tester.getTopLeft(showConsumablesButton).dy,
+      closeTo(tester.getTopLeft(addOrderDraftButton).dy, 1),
+    );
+    expect(
+      tester.getTopLeft(showConsumablesButton).dx -
+          tester.getBottomRight(addOrderDraftButton).dx,
+      closeTo(10, 1),
+    );
+    await tester.ensureVisible(showConsumablesButton);
+    await tester.tap(showConsumablesButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Agregar consumibles'), findsNothing);
+    expect(find.text('Agregar otro consumible'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: showConsumablesButton,
+        matching: find.byKey(ValueKey('consumables_panel_$orderDraftId')),
+      ),
+      findsNothing,
+    );
+    expect(
+        find.byKey(const ValueKey('hide_consumables_button')), findsOneWidget);
+    expect(find.text('Agregar otro consumible'), findsOneWidget);
+    expect(
+      find.byKey(ValueKey('add_consumable_$orderDraftId')),
+      findsNothing,
+    );
+    expect(find.text('Urgencia en el laboratorio'), findsNWidgets(4));
+    expect(find.text('Detalle y Texto de Urgencia'), findsNWidgets(2));
     expect(find.text('Peso usado (opcional)'), findsNothing);
     expect(find.text('Consumible y peso'), findsNothing);
     final urgencySectionY = tester
-        .getTopLeft(find.byKey(ValueKey('order_urgency_type_$orderDraftId')))
+        .getTopLeft(find.byKey(ValueKey('order_urgency_details_$orderDraftId')))
         .dy;
     final consumableSectionY =
         tester.getTopLeft(find.text('Consumibles').first).dy;
     expect(urgencySectionY, lessThan(consumableSectionY));
 
     final addConsumable = find.text('Agregar otro consumible').first;
-    await tester.scrollUntilVisible(
-      addConsumable,
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.ensureVisible(addConsumable);
     await tester.pumpAndSettle();
-    expect(
-      tester.getTopLeft(addConsumable).dy,
-      greaterThan(
-        tester
-            .getBottomRight(
-              find.byKey(ValueKey('consumables_panel_$orderDraftId')),
-            )
-            .dy,
-      ),
-    );
     await tester.tap(addConsumable);
     await tester.pumpAndSettle();
     expect(find.text('Consumible 1'), findsOneWidget);
     expect(find.text('Consumible 2'), findsOneWidget);
     expect(find.byTooltip('Quitar consumible'), findsOneWidget);
-    expect(find.text('Urgencia en el laboratorio'), findsNWidgets(7));
-    expect(find.text('Tipo de urgencia'), findsNWidgets(2));
-    expect(find.text('Urgencia en texto'), findsNWidgets(3));
+    expect(find.text('Urgencia en el laboratorio'), findsNWidgets(6));
+    expect(find.text('Detalle y Texto de Urgencia'), findsNWidgets(3));
     final consumableLinkLabel =
         find.text('Link de donde se encontró el consumible').first;
     final firstConsumableLabel = find.text('Consumible 1');
+    final firstConsumableCard =
+        find.byKey(ValueKey('consumable_card_${orderDraftId}_0'));
+    final secondConsumableCard =
+        find.byKey(ValueKey('consumable_card_${orderDraftId}_1'));
+    expect(firstConsumableCard, findsOneWidget);
+    expect(secondConsumableCard, findsOneWidget);
     expect(
-      tester.getTopLeft(consumableLinkLabel).dy,
+      tester.getTopLeft(firstConsumableLabel).dy,
+      lessThan(tester.getTopLeft(consumableLinkLabel).dy),
+    );
+    expect(
+      tester.getTopLeft(firstConsumableCard).dy,
       lessThan(tester.getTopLeft(firstConsumableLabel).dy),
+    );
+    expect(
+      tester.getTopLeft(firstConsumableCard).dy,
+      lessThan(tester.getTopLeft(secondConsumableCard).dy),
     );
     final firstConsumableDropdown = find.byWidgetPredicate(
       (widget) =>
@@ -481,7 +530,18 @@ void main() {
               .startsWith('consumable_dropdown_') &&
           (widget.key! as ValueKey).value.toString().endsWith('_0'),
     );
-    expect(tester.getSize(firstConsumableDropdown).width, 426);
+    final firstConsumableQuantity = find.byKey(
+      ValueKey('consumable_quantity_${orderDraftId}_0'),
+    );
+    expect(firstConsumableQuantity, findsOneWidget);
+    expect(
+      tester.getSize(firstConsumableDropdown).width,
+      tester.getSize(firstConsumableQuantity).width,
+    );
+    expect(
+      tester.getTopLeft(firstConsumableDropdown).dy,
+      tester.getTopLeft(firstConsumableQuantity).dy,
+    );
     final firstConsumableCost =
         find.byKey(ValueKey('consumable_cost_${orderDraftId}_0'));
     expect(firstConsumableCost, findsOneWidget);
@@ -499,8 +559,6 @@ void main() {
       tester.getSize(firstConsumableUrgency).width,
       tester.getSize(orderUrgencyDropdown).width,
     );
-    final firstConsumableUrgencyType =
-        find.byKey(const ValueKey('consumable_urgency_type_0'));
     final firstConsumableUrgencyDetails =
         find.byKey(const ValueKey('consumable_urgency_details_0'));
     expect(
@@ -520,12 +578,8 @@ void main() {
       ),
     );
     expect(
-      tester.getSize(firstConsumableUrgencyType).width,
       tester.getSize(firstConsumableUrgencyDetails).width,
-    );
-    expect(
-      tester.getSize(firstConsumableUrgencyType).width,
-      tester.getSize(orderUrgencyType).width,
+      lessThan(tester.getSize(orderUrgencyDetails).width),
     );
 
     final secondConsumable = find.byWidgetPredicate((widget) {
@@ -703,8 +757,7 @@ void main() {
     );
     await tester.tap(find.text('Rojo').last);
     await tester.pump();
-    expect(find.text('Tipo de urgencia'), findsNWidgets(2));
-    expect(find.text('Urgencia en texto'), findsNWidgets(3));
+    expect(find.text('Detalle y Texto de Urgencia'), findsNWidgets(3));
     expect(
       tester
           .widget<DropdownButtonFormField<String>>(urgencyDropdown)
@@ -765,8 +818,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Amarillo').last);
     await tester.pump();
-    expect(find.text('Tipo de urgencia'), findsNWidgets(2));
-    expect(find.text('Urgencia en texto'), findsNWidgets(3));
+    expect(find.text('Detalle y Texto de Urgencia'), findsNWidgets(3));
 
     final addAnotherOrder = find.byKey(const ValueKey('add_order_draft_0'));
     await tester.ensureVisible(addAnotherOrder);
@@ -776,7 +828,7 @@ void main() {
     expect(find.text('Pedido 2'), findsOneWidget);
     expect(orderLinks, findsNWidgets(2));
     expect(find.byKey(const ValueKey('order_draft_template')), findsOneWidget);
-    expect(find.text('Urgencia en el laboratorio'), findsNWidgets(10));
+    expect(find.text('Urgencia en el laboratorio'), findsNWidgets(8));
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -786,8 +838,7 @@ void main() {
       ),
       findsNWidgets(4),
     );
-    expect(find.text('Tipo de urgencia'), findsNWidgets(2));
-    expect(find.text('Urgencia en texto'), findsNWidgets(4));
+    expect(find.text('Detalle y Texto de Urgencia'), findsNWidgets(4));
 
     final secondUrgencyDropdown = find
         .byWidgetPredicate(
@@ -806,8 +857,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Amarillo').last);
     await tester.pump();
-    expect(find.text('Tipo de urgencia'), findsNWidgets(2));
-    expect(find.text('Urgencia en texto'), findsNWidgets(4));
+    expect(find.text('Detalle y Texto de Urgencia'), findsNWidgets(4));
     expect(
       tester
           .widget<DropdownButtonFormField<String>>(urgencyDropdown)
@@ -823,7 +873,7 @@ void main() {
     expect(find.text('Consumibles'), findsOneWidget);
     expect(find.text('Costo del material'), findsNothing);
     expect(find.byKey(ValueKey('order_cost_$orderDraftId')), findsOneWidget);
-    expect(find.text('Agregar a la tabla'), findsOneWidget);
+    expect(find.text('Agregar a la tabla'), findsNWidgets(2));
     expect(
       tester.widget<TextField>(orderLinks.first).controller!.text,
       'https://example.com/product',
@@ -853,32 +903,24 @@ void main() {
     expect(find.byKey(const ValueKey('remove_order_draft_1')), findsNothing);
 
     await tester.enterText(
-      find.byKey(const ValueKey('consumable_urgency_type_0')),
-      'Reposición del consumible principal',
-    );
-    await tester.enterText(
       find.byKey(const ValueKey('consumable_urgency_details_0')),
-      'Se requiere para continuar',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('consumable_urgency_type_1')),
-      'Reposición de la boquilla',
+      'Reposición del consumible principal, Se requiere para continuar',
     );
     await tester.enterText(
       find.byKey(const ValueKey('consumable_urgency_details_1')),
-      'La boquilla actual está desgastada',
+      'Reposición de la boquilla, La boquilla actual está desgastada',
     );
     await tester.enterText(
       find.byKey(const ValueKey('consumable_manual_0_1')),
       'Boquilla de 0.4 mm',
     );
     await tester.enterText(
-      find.byKey(ValueKey('order_urgency_type_$orderDraftId')),
-      'Reposición urgente',
+      find.byKey(const ValueKey('consumable_quantity_0_1')),
+      '10 piezas',
     );
     await tester.enterText(
       find.byKey(ValueKey('order_urgency_details_$orderDraftId')),
-      'Filamento necesario para la impresión',
+      'Reposición urgente, Filamento necesario para la impresión',
     );
     await tester.enterText(
       find.byKey(ValueKey('order_cost_$orderDraftId')),
@@ -906,6 +948,7 @@ void main() {
     ) as Map<String, dynamic>;
     final savedOrder = (savedOrders['orders'] as List).first as Map;
     expect(find.byKey(const ValueKey('material_orders_list')), findsOneWidget);
+    expect(find.text('Fecha'), findsOneWidget);
     expect(find.text('PLA'), findsOneWidget);
     expect(find.text('example.com'), findsOneWidget);
     expect(
@@ -914,12 +957,63 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.text('Alertas'), findsOneWidget);
+    expect(find.text('Cantidad'), findsWidgets);
+    expect(find.text('Precio'), findsOneWidget);
     expect(savedOrder['urgency'], 'Verde');
+    expect(savedOrder['urgencyType'], 'Reposición urgente');
+    expect(
+      savedOrder['urgencyDetails'],
+      'Filamento necesario para la impresión',
+    );
     expect(savedOrder['cost'], 525.75);
+    expect(savedOrder['createdAt'], isA<String>());
+    final createdAt = DateTime.parse(savedOrder['createdAt'] as String);
+    final displayedDate = '${createdAt.day.toString().padLeft(2, '0')}/'
+        '${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}';
+    expect(find.text(displayedDate), findsNWidgets(2));
     final urgencyCell = find.byKey(
       ValueKey('order_urgency_cell_${savedOrder['id']}'),
     );
     expect(tester.getSize(urgencyCell).width, 300);
+    final urgencyVisual = find.byKey(
+      ValueKey('order_urgency_visual_${savedOrder['id']}'),
+    );
+    expect(tester.getSize(urgencyVisual).width, 300);
+    expect(tester.getSize(urgencyVisual).height, 48);
+    final consumableUrgencyVisual = find.byKey(
+      ValueKey('consumable_urgency_visual_${savedOrder['id']}_0'),
+    );
+    expect(
+      tester.getSize(consumableUrgencyVisual).width,
+      tester.getSize(urgencyVisual).width,
+    );
+    expect(tester.getSize(consumableUrgencyVisual).height, 48);
+    final filamentAlertIndicator = tester.widget<Icon>(
+      find.descendant(
+        of: urgencyVisual,
+        matching: find.byIcon(Icons.circle),
+      ),
+    );
+    final consumableAlertIndicator = tester.widget<Icon>(
+      find.descendant(
+        of: consumableUrgencyVisual,
+        matching: find.byIcon(Icons.circle),
+      ),
+    );
+    expect(consumableAlertIndicator.size, filamentAlertIndicator.size);
+    expect(
+      find.byKey(
+        ValueKey('order_consumable_quantity_${savedOrder['id']}_0'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(
+        ValueKey('order_consumable_price_${savedOrder['id']}_0'),
+      ),
+      findsOneWidget,
+    );
     expect(
       tester
           .getTopLeft(
@@ -939,12 +1033,17 @@ void main() {
     final savedRequests = savedOrder['consumableRequests'] as List;
     expect(savedRequests, hasLength(1));
     expect(savedRequests.single['name'], 'Boquilla de 0.4 mm');
+    expect(savedRequests.single['quantity'], '10 piezas');
     expect(savedRequests.single['cost'], 24.5);
     expect(
       savedRequests.single['link'],
       'https://consumables.example.com/nozzle',
     );
     expect(savedRequests.single['urgency'], 'Amarillo');
+    expect(
+      savedRequests.single['urgencyType'],
+      'Reposición de la boquilla',
+    );
     expect(
       savedRequests.single['urgencyDetails'],
       'La boquilla actual está desgastada',
@@ -992,13 +1091,13 @@ void main() {
     );
     expect(
       tester
-          .getTopLeft(find.byKey(const ValueKey('edit_consumable_link_0')))
+          .getTopLeft(find.byKey(const ValueKey('edit_consumable_name_0')))
           .dy,
-      lessThan(tester
-          .getTopLeft(
-            find.byKey(const ValueKey('edit_consumable_name_0')),
-          )
-          .dy),
+      lessThan(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('edit_consumable_link_0')))
+            .dy,
+      ),
     );
     expect(
       tester
@@ -1054,6 +1153,18 @@ void main() {
       await tester.enterText(field, value);
     }
 
+    final addFilament = find.byKey(const ValueKey('edit_add_filament'));
+    await tester.ensureVisible(addFilament);
+    await tester.tap(addFilament);
+    await tester.pumpAndSettle();
+    expect(find.text('Filamento 2'), findsOneWidget);
+    await editField(const ValueKey('edit_order_material_1'), 'PLA');
+    await editField(const ValueKey('edit_order_color_1'), 'Negro');
+    await editField(
+      const ValueKey('edit_order_urgency_details_1'),
+      'Reposición normal, Pedido agregado desde edición',
+    );
+
     await editField(
       const ValueKey('edit_order_link'),
       'https://store.example.com/updated',
@@ -1062,15 +1173,17 @@ void main() {
     await editField(const ValueKey('edit_order_color'), 'Azul marino');
     await editField(const ValueKey('edit_order_weight'), '1500 g');
     await editField(
-        const ValueKey('edit_order_urgency_type'), 'Compra planeada');
-    await editField(
       const ValueKey('edit_order_urgency_details'),
-      'Se actualizó la prioridad del material',
+      'Compra planeada, Se actualizó la prioridad del material',
     );
     await editField(const ValueKey('edit_order_cost'), '875.50');
     await editField(
       const ValueKey('edit_consumable_name_0'),
       'Boquilla de 0.6 mm',
+    );
+    await editField(
+      const ValueKey('edit_consumable_quantity_0'),
+      '12 piezas',
     );
     await editField(
       const ValueKey('edit_consumable_link_0'),
@@ -1079,7 +1192,7 @@ void main() {
     await editField(const ValueKey('edit_consumable_cost_0'), '31.75');
     await editField(
       const ValueKey('edit_consumable_details_0'),
-      'La nueva boquilla se requiere para PETG',
+      'Compra planeada, La nueva boquilla se requiere para PETG',
     );
     final editUrgency = find.byKey(const ValueKey('edit_order_urgency'));
     await tester.ensureVisible(editUrgency);
@@ -1095,8 +1208,9 @@ void main() {
     final updatedSavedOrders = jsonDecode(
       preferences.getString('pedido_materiales_widget_v1')!,
     ) as Map<String, dynamic>;
-    final updatedSavedOrder =
-        (updatedSavedOrders['orders'] as List).first as Map;
+    final savedAfterEdit = updatedSavedOrders['orders'] as List;
+    expect(savedAfterEdit, hasLength(2));
+    final updatedSavedOrder = savedAfterEdit.first as Map;
     expect(updatedSavedOrder['link'], 'https://store.example.com/updated');
     expect(updatedSavedOrder['material'], 'PETG');
     expect(updatedSavedOrder['color'], 'Azul marino');
@@ -1108,16 +1222,19 @@ void main() {
     expect(updatedSavedOrder['cost'], 875.5);
     final updatedRequests = updatedSavedOrder['consumableRequests'] as List;
     expect(updatedRequests.single['name'], 'Boquilla de 0.6 mm');
+    expect(updatedRequests.single['quantity'], '12 piezas');
     expect(
       updatedRequests.single['link'],
       'https://store.example.com/nozzle-06',
     );
     expect(updatedRequests.single['cost'], 31.75);
+    expect((savedAfterEdit.last as Map)['material'], 'PLA');
     expect(updatedRequests.single['urgency'], 'Amarillo');
     expect(
       updatedRequests.single['urgencyDetails'],
       'La nueva boquilla se requiere para PETG',
     );
+    expect(updatedRequests.single['urgencyType'], 'Compra planeada');
 
     final closeOrderForm = find.text('Cerrar formulario de pedido');
     await tester.ensureVisible(closeOrderForm);
@@ -1441,5 +1558,429 @@ void main() {
     // Ahora sí se muestra PETG
     expect(find.textContaining('PETG - Azul'), findsOneWidget);
     expect(find.textContaining('PLA - Rojo'), findsNothing);
+  });
+
+  testWidgets('Permite guardar un pedido de consumible sin filamento',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final vm = InventoryViewModel(AppDatabase());
+    addTearDown(vm.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: voxelTheme(),
+        home: MaterialOrderScreen(
+          inventoryVm: vm,
+          onToggleMenu: () {},
+          onHoverMenu: () {},
+          isPinned: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nuevo pedido'));
+    await tester.pumpAndSettle();
+    final orderTypeSelector = find.byKey(const ValueKey('order_type_selector'));
+    var selectorSegments =
+        tester.widget<SegmentedButton<bool>>(orderTypeSelector).segments;
+    expect(
+      (selectorSegments.first.icon as Icon).icon,
+      Icons.check_rounded,
+    );
+    expect(
+      (selectorSegments.last.icon as Icon).icon,
+      Icons.build_outlined,
+    );
+    await tester.tap(find.text('Solo consumibles'));
+    await tester.pumpAndSettle();
+    selectorSegments =
+        tester.widget<SegmentedButton<bool>>(orderTypeSelector).segments;
+    expect(find.byKey(const ValueKey('filament_spool_selector_icon')),
+        findsOneWidget);
+    expect(
+      (selectorSegments.last.icon as Icon).icon,
+      Icons.check_rounded,
+    );
+
+    expect(find.byKey(const ValueKey('order_material_0')), findsNothing);
+    final addConsumableButton =
+        find.byKey(const ValueKey('show_consumables_button'));
+    expect(find.text('Agregar otro consumible'), findsOneWidget);
+    expect(find.text('Pedido 1'), findsOneWidget);
+    final consumableLink = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.key is ValueKey &&
+          (widget.key! as ValueKey)
+              .value
+              .toString()
+              .startsWith('consumable_link_'),
+    );
+    final consumableDraftId =
+        (tester.widget<TextField>(consumableLink.first).key! as ValueKey)
+            .value
+            .toString()
+            .split('_')[2];
+    final firstConsumableCost = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.key is ValueKey &&
+          (widget.key! as ValueKey)
+              .value
+              .toString()
+              .startsWith('consumable_cost_') &&
+          (widget.key! as ValueKey).value.toString().endsWith('_0'),
+    );
+    await tester.scrollUntilVisible(
+      addConsumableButton,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    final consumablesPanel = find.byKey(
+      ValueKey('consumables_panel_$consumableDraftId'),
+    );
+    expect(
+      tester.getTopLeft(addConsumableButton).dy,
+      greaterThan(tester.getBottomRight(firstConsumableCost).dy),
+    );
+    expect(tester.getSize(addConsumableButton).width, 220);
+    expect(tester.getSize(addConsumableButton).height, 40);
+    expect(
+      tester.getTopLeft(addConsumableButton).dy -
+          tester.getBottomRight(consumablesPanel).dy,
+      closeTo(16, 1),
+    );
+    await tester.tap(addConsumableButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Consumible 1'), findsOneWidget);
+    expect(find.text('Consumible 2'), findsOneWidget);
+
+    final consumableDropdown = find.byKey(
+      ValueKey('consumable_dropdown_${consumableDraftId}_0'),
+    );
+    await tester.scrollUntilVisible(
+      consumableDropdown,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(consumableDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Otro (escribir)').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(
+        ValueKey('consumable_manual_${consumableDraftId}_0'),
+      ),
+      'Boquilla de 0.6 mm',
+    );
+    await tester.enterText(
+      find.byKey(
+        ValueKey('consumable_quantity_${consumableDraftId}_0'),
+      ),
+      '3 piezas',
+    );
+    await tester.enterText(
+      find.byKey(
+        ValueKey('consumable_cost_${consumableDraftId}_0'),
+      ),
+      '45.50',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('consumable_urgency_details_0')),
+      'Reposición urgente, Se necesita para el siguiente trabajo',
+    );
+    tester.testTextInput.hide();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    final submitOrder = find.byKey(const ValueKey('submit_order_0'));
+    await tester.ensureVisible(submitOrder);
+    await tester.pumpAndSettle();
+    await tester.tap(submitOrder);
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    final savedData = jsonDecode(
+      preferences.getString('pedido_materiales_widget_v1')!,
+    ) as Map<String, dynamic>;
+    final savedOrders = savedData['orders'] as List;
+    expect(savedOrders, hasLength(1));
+    final savedOrder = savedOrders.single as Map<String, dynamic>;
+    expect(savedOrder['isConsumableOnly'], isTrue);
+    expect(savedOrder['material'], isEmpty);
+    expect(savedOrder['consumables'], ['Boquilla de 0.6 mm']);
+    expect(
+      (savedOrder['consumableRequests'] as List).single['quantity'],
+      '3 piezas',
+    );
+    expect(
+      (savedOrder['consumableRequests'] as List).single['cost'],
+      45.5,
+    );
+    expect(find.byKey(const ValueKey('material_orders_list')), findsOneWidget);
+    expect(
+      find.byKey(
+        ValueKey('order_consumable_item_${savedOrder['id']}_0'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(
+        ValueKey('remove_consumable_order_${savedOrder['id']}'),
+      ),
+      findsOneWidget,
+    );
+    final editConsumableButton = find.byKey(
+      ValueKey('edit_order_consumable_${savedOrder['id']}_0'),
+    );
+    expect(editConsumableButton, findsOneWidget);
+    await tester.ensureVisible(editConsumableButton);
+    await tester.pumpAndSettle();
+    await tester.tap(editConsumableButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Editar consumible'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('edit_single_consumable_name')),
+      'Boquilla de 0.8 mm',
+    );
+    final saveConsumableEdit =
+        find.byKey(const ValueKey('save_single_consumable_edit'));
+    await tester.ensureVisible(saveConsumableEdit);
+    await tester.tap(saveConsumableEdit);
+    await tester.pumpAndSettle();
+
+    final editedData = jsonDecode(
+      preferences.getString('pedido_materiales_widget_v1')!,
+    ) as Map<String, dynamic>;
+    final editedOrder = (editedData['orders'] as List).single as Map;
+    expect(editedOrder['consumables'], ['Boquilla de 0.8 mm']);
+    expect(
+      (editedOrder['consumableRequests'] as List).single['name'],
+      'Boquilla de 0.8 mm',
+    );
+
+    final removeConsumableButton = find.byKey(
+      ValueKey('remove_consumable_order_${savedOrder['id']}'),
+    );
+    await tester.ensureVisible(removeConsumableButton);
+    await tester.tap(removeConsumableButton);
+    await tester.pumpAndSettle();
+    final deletedData = jsonDecode(
+      preferences.getString('pedido_materiales_widget_v1')!,
+    ) as Map<String, dynamic>;
+    expect(deletedData['orders'], isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Edita y elimina un consumible sin quitar su pedido de filamento',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const storageKey = 'pedido_materiales_widget_v1';
+    SharedPreferences.setMockInitialValues({
+      storageKey: jsonEncode({
+        'materials': ['PLA'],
+        'colors': ['Negro'],
+        'consumables': ['Boquilla guardada'],
+        'orders': [
+          {
+            'id': 'mixed-order',
+            'createdAt': '2024-07-03T12:00:00.000',
+            'link': 'https://example.com/filament',
+            'material': 'PLA',
+            'color': 'Negro',
+            'urgency': 'Verde',
+            'urgencyType': 'Reposición planeada',
+            'urgencyDetails': 'Mantener inventario',
+            'consumables': ['Boquilla guardada'],
+            'consumableRequests': [
+              {
+                'name': 'Boquilla guardada',
+                'quantity': '2 piezas',
+                'link': 'https://example.com/nozzle',
+                'urgency': 'Rojo',
+                'urgencyType': 'Compra urgente',
+                'urgencyDetails': 'La boquilla se desgastó',
+                'cost': 25,
+              },
+            ],
+            'spoolGrams': 1000,
+            'usedGrams': 100,
+            'cost': 500,
+          },
+        ],
+      }),
+      'pedido_materiales_consumables_reset_v1': true,
+    });
+    final vm = InventoryViewModel(AppDatabase());
+    addTearDown(vm.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: voxelTheme(),
+        home: MaterialOrderScreen(
+          inventoryVm: vm,
+          onToggleMenu: () {},
+          onHoverMenu: () {},
+          isPinned: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final ordersCard = find.byKey(const ValueKey('material_orders_list'));
+    final ordersTable = find.byType(DataTable);
+    expect(find.text('Acciones de Vista'), findsOneWidget);
+    expect(tester.widget<DataTable>(ordersTable).columns, hasLength(10));
+    expect(
+      tester.getSize(ordersTable).width,
+      lessThanOrEqualTo(tester.getSize(ordersCard).width),
+    );
+
+    final viewButton = find.byKey(const ValueKey('view_order_mixed-order'));
+    expect(viewButton, findsOneWidget);
+    await tester.ensureVisible(viewButton);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<IconButton>(viewButton).tooltip,
+      'Haga clic para ver detalles del pedido y factura',
+    );
+    await tester.tap(viewButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Detalles del pedido y factura'), findsOneWidget);
+    expect(find.text('Factura'), findsOneWidget);
+    final orderPageLink = find.byKey(const ValueKey('order_details_page_link'));
+    expect(orderPageLink, findsOneWidget);
+    expect(find.text('https://example.com/filament'), findsOneWidget);
+    expect(tester.widget<TextButton>(orderPageLink).onPressed, isNotNull);
+    expect(find.text('PLA · Negro · 1 kg (1000 g)'), findsOneWidget);
+    expect(find.text('Boquilla guardada · 2 piezas'), findsOneWidget);
+    expect(find.text('\$525.00'), findsOneWidget);
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+
+    final consumableViewButton =
+        find.byKey(const ValueKey('view_order_mixed-order_consumable_0'));
+    await tester.ensureVisible(consumableViewButton);
+    await tester.pumpAndSettle();
+    await tester.tap(consumableViewButton);
+    await tester.pumpAndSettle();
+    expect(find.text('https://example.com/nozzle'), findsOneWidget);
+    expect(tester.widget<TextButton>(orderPageLink).onPressed, isNotNull);
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+
+    final editButton =
+        find.byKey(const ValueKey('edit_order_consumable_mixed-order_0'));
+    await tester.ensureVisible(editButton);
+    await tester.pumpAndSettle();
+    await tester.tap(editButton);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('edit_single_consumable_name')),
+      'Boquilla actualizada',
+    );
+    final saveButton =
+        find.byKey(const ValueKey('save_single_consumable_edit'));
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    final editedData =
+        jsonDecode(preferences.getString(storageKey)!) as Map<String, dynamic>;
+    final editedOrder = (editedData['orders'] as List).single as Map;
+    expect(editedOrder['material'], 'PLA');
+    expect(editedOrder['consumables'], ['Boquilla actualizada']);
+
+    final removeButton =
+        find.byKey(const ValueKey('remove_order_consumable_mixed-order_0'));
+    await tester.ensureVisible(removeButton);
+    await tester.tap(removeButton);
+    await tester.pumpAndSettle();
+
+    final removedData =
+        jsonDecode(preferences.getString(storageKey)!) as Map<String, dynamic>;
+    final order = (removedData['orders'] as List).single as Map;
+    expect(order['material'], 'PLA');
+    expect(order['color'], 'Negro');
+    expect(order['consumables'], isEmpty);
+    expect(order['consumableRequests'], isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Elimina consumibles guardados y conserva los pedidos y filamentos',
+      (WidgetTester tester) async {
+    const storageKey = 'pedido_materiales_widget_v1';
+    SharedPreferences.setMockInitialValues({
+      storageKey: jsonEncode({
+        'materials': ['PLA'],
+        'colors': ['Negro'],
+        'consumables': ['Boquilla guardada'],
+        'orders': [
+          {
+            'id': '1720000000000000_0',
+            'createdAt': '2024-07-03T12:00:00.000',
+            'link': 'https://example.com/filament',
+            'material': 'PLA',
+            'color': 'Negro',
+            'urgency': 'Verde',
+            'urgencyType': 'Reposición planeada',
+            'urgencyDetails': 'Mantener inventario',
+            'consumables': ['Boquilla guardada'],
+            'consumableRequests': [
+              {
+                'name': 'Boquilla guardada',
+                'quantity': '2 piezas',
+                'link': 'https://example.com/nozzle',
+                'urgency': 'Rojo',
+                'urgencyType': 'Compra urgente',
+                'urgencyDetails': 'La boquilla se desgastó',
+                'cost': 25,
+              },
+            ],
+            'spoolGrams': 1000,
+            'usedGrams': 100,
+            'cost': 500,
+          },
+        ],
+      }),
+    });
+    final vm = InventoryViewModel(AppDatabase());
+    addTearDown(vm.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: voxelTheme(),
+        home: MaterialOrderScreen(
+          inventoryVm: vm,
+          onToggleMenu: () {},
+          onHoverMenu: () {},
+          isPinned: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    final storedData =
+        jsonDecode(preferences.getString(storageKey)!) as Map<String, dynamic>;
+    expect(storedData['consumables'], isEmpty);
+    final storedOrder =
+        (storedData['orders'] as List).single as Map<String, dynamic>;
+    expect(storedOrder['consumables'], isEmpty);
+    expect(storedOrder['consumableRequests'], isEmpty);
+    expect(storedOrder.containsKey('consumable'), isFalse);
+    expect(storedOrder['material'], 'PLA');
+    expect(storedOrder['color'], 'Negro');
+    expect(storedOrder['spoolGrams'], 1000);
+    expect(storedOrder['usedGrams'], 100);
+    expect(storedOrder['cost'], 500);
+    expect(storedOrder['urgencyDetails'], 'Mantener inventario');
   });
 }

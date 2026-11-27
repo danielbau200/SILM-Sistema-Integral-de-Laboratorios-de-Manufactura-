@@ -8,6 +8,7 @@ class AppDatabase {
   static Future<void>? _ready;
   static final _records = <PrintRecord>[];
   static final _inventory = <InventoryItem>[];
+  static final _externalMaterials = <ExternalMaterial>[];
   static final _materials = <MaterialCatalogItem>[];
   static final _colors = <ColorCatalogItem>[];
   static int _nextRecordId = 1;
@@ -25,6 +26,8 @@ class AppDatabase {
     _records.addAll(rawRecords.map(PrintRecord.fromMap));
     _inventory
         .addAll(_decodeList(data['inventory']).map(InventoryItem.fromMap));
+    _externalMaterials.addAll(
+        _decodeList(data['externalMaterials']).map(ExternalMaterial.fromMap));
     _materials.addAll(_decodeList(data['materials']).map((item) =>
         MaterialCatalogItem(
             item['nombre'] as String, (item['esPersonalizado'] as int) == 1)));
@@ -67,6 +70,8 @@ class AppDatabase {
       jsonEncode({
         'records': _records.map((item) => item.toMap()).toList(),
         'inventory': _inventory.map((item) => item.toMap()).toList(),
+        'externalMaterials':
+            _externalMaterials.map((item) => item.toMap()).toList(),
         'materials': _materials.map((item) => item.toMap()).toList(),
         'colors': _colors.map((item) => item.toMap()).toList(),
       }),
@@ -109,8 +114,7 @@ class AppDatabase {
     final removedRecord = _records.removeAt(recordIndex);
     final previousInventory = <int, InventoryItem>{};
     for (final updatedItem in inventoryUpdates) {
-      final index =
-          _inventory.indexWhere((item) => item.id == updatedItem.id);
+      final index = _inventory.indexWhere((item) => item.id == updatedItem.id);
       if (index < 0) continue;
       previousInventory[index] = _inventory[index];
       _inventory[index] = updatedItem;
@@ -131,6 +135,93 @@ class AppDatabase {
   Future<List<InventoryItem>> inventory() async {
     await _ensureReady();
     return [..._inventory];
+  }
+
+  Future<List<ExternalMaterial>> externalMaterials() async {
+    await _ensureReady();
+    return [..._externalMaterials]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  Future<void> insertExternalMaterial(ExternalMaterial item) async {
+    await _ensureReady();
+    _externalMaterials.add(item);
+    try {
+      await _save();
+    } catch (_) {
+      _externalMaterials.removeWhere((current) => current.id == item.id);
+      rethrow;
+    }
+  }
+
+  Future<void> keepExternalMaterialOutside(String id) async {
+    await _ensureReady();
+    final index = _externalMaterials.indexWhere((item) => item.id == id);
+    if (index < 0) throw StateError('El material externo ya no existe.');
+
+    final previous = _externalMaterials[index];
+    _externalMaterials[index] =
+        previous.copyWith(status: ExternalMaterialStatus.keptOutside);
+    try {
+      await _save();
+    } catch (_) {
+      _externalMaterials[index] = previous;
+      rethrow;
+    }
+  }
+
+  Future<void> deleteExternalMaterial(String id) async {
+    await _ensureReady();
+    final index = _externalMaterials.indexWhere((item) => item.id == id);
+    if (index < 0) throw StateError('El material externo ya no existe.');
+
+    final removed = _externalMaterials.removeAt(index);
+    try {
+      await _save();
+    } catch (_) {
+      _externalMaterials.insert(index, removed);
+      rethrow;
+    }
+  }
+
+  Future<void> moveExternalMaterialToInventory(
+    ExternalMaterial external,
+    InventoryItem inventoryItem,
+  ) async {
+    await _ensureReady();
+    final externalIndex =
+        _externalMaterials.indexWhere((item) => item.id == external.id);
+    if (externalIndex < 0) {
+      throw StateError('El material externo ya no existe.');
+    }
+
+    final removed = _externalMaterials.removeAt(externalIndex);
+    _inventory.add(inventoryItem);
+    final addedMaterial =
+        !_materials.any((item) => item.nombre == inventoryItem.material);
+    final addedColor =
+        !_colors.any((item) => item.nombre == inventoryItem.color);
+    if (addedMaterial) {
+      _materials.add(MaterialCatalogItem(inventoryItem.material));
+    }
+    if (addedColor) {
+      _colors
+          .add(ColorCatalogItem(inventoryItem.color, inventoryItem.colorHex));
+    }
+
+    try {
+      await _save();
+    } catch (_) {
+      _externalMaterials.insert(externalIndex, removed);
+      _inventory.removeWhere((item) => item.id == inventoryItem.id);
+      if (addedMaterial) {
+        _materials.removeWhere((item) => item.nombre == inventoryItem.material);
+      }
+      if (addedColor) {
+        _colors.removeWhere((item) => item.nombre == inventoryItem.color);
+      }
+      rethrow;
+    }
   }
 
   Future<void> insertItem(InventoryItem item) async {

@@ -37,6 +37,7 @@ flutter test
 - Inicio de sesión de operador.
 - Gestión e historial de impresiones y consumo de materiales.
 - Inventario por material y color, con alertas de bajo stock.
+- Bandeja de materiales externos para agregarlos al inventario, conservarlos fuera o descartarlos.
 - Catálogos técnicos y analítica de producción.
 - Persistencia local y exportación de reportes.
 

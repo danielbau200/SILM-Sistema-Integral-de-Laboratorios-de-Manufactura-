@@ -77,7 +77,8 @@ Widget techButton(
       child: isOutlined
           ? OutlinedButton.icon(
               onPressed: onPressed,
-              icon: Icon(icon ?? Icons.check, size: 16, color: buttonForeground),
+              icon:
+                  Icon(icon ?? Icons.check, size: 16, color: buttonForeground),
               label: Text(
                 text,
                 style: TextStyle(
@@ -98,7 +99,8 @@ Widget techButton(
             )
           : ElevatedButton.icon(
               onPressed: onPressed,
-              icon: Icon(icon ?? Icons.check, size: 16, color: buttonForeground),
+              icon:
+                  Icon(icon ?? Icons.check, size: 16, color: buttonForeground),
               label: Text(
                 text,
                 style: TextStyle(
@@ -136,7 +138,7 @@ String dateText(int milliseconds, {bool short = false}) {
 // 1. PANTALLA DE LOGIN
 // ==========================================
 class LoginScreen extends StatefulWidget {
-  final VoidCallback onLoginSuccess;
+  final ValueChanged<String> onLoginSuccess;
   const LoginScreen({super.key, required this.onLoginSuccess});
   @override
   State<LoginScreen> createState() => _LoginState();
@@ -181,11 +183,15 @@ class _LoginState extends State<LoginScreen> with RestorationMixin {
       toast(context, 'Faltan datos de acceso', isError: true);
       return;
     }
-    if ((user.value.text.trim().toLowerCase() == 'admin' ||
-            user.value.text.trim().toLowerCase() == 'admin@silm.com' ||
-            user.value.text.trim().toLowerCase() == 'admin@voxel.com') &&
-        password.value.text.trim() == 'admin123') {
-      widget.onLoginSuccess();
+    final enteredAccount = user.value.text.trim().toLowerCase();
+    const acceptedAccounts = {'admin', 'admin@silm.com', 'admin@voxel.com'};
+    final accountEmail = acceptedAccounts.contains(enteredAccount)
+        ? enteredAccount.contains('@')
+            ? enteredAccount
+            : 'admin@silm.com'
+        : null;
+    if (accountEmail != null && password.value.text.trim() == 'admin123') {
+      widget.onLoginSuccess(accountEmail);
       return;
     }
     toast(context, 'Credenciales incorrectas. Usa admin / admin123',
@@ -216,7 +222,8 @@ class _LoginState extends State<LoginScreen> with RestorationMixin {
               ),
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 390),
                     child: Container(
@@ -233,115 +240,116 @@ class _LoginState extends State<LoginScreen> with RestorationMixin {
                           ),
                         ],
                       ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: surfaceElevated,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: accentPetrol.withValues(alpha: 0.35),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: surfaceElevated,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: accentPetrol.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.precision_manufacturing_outlined,
+                                size: 28,
+                                color: accentPetrol,
+                              ),
                             ),
                           ),
-                          child: const Icon(
-                            Icons.precision_manufacturing_outlined,
-                            size: 28,
-                            color: accentPetrol,
+                          const SizedBox(height: 18),
+                          Text(
+                            'SILM',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 2.0,
+                              color: textPrimary,
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        'SILM',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2.0,
-                          color: textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'SISTEMA DE CONTROL DE FABRICACIÓN',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: textSecondary,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      TextField(
-                        controller: user.value,
-                        focusNode: userFocus,
-                        keyboardType: TextInputType.text,
-                        textCapitalization: TextCapitalization.none,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        textInputAction: TextInputAction.next,
-                        onTap: () => _openKeyboard(userFocus),
-                        onEditingComplete: () => passwordFocus.requestFocus(),
-                        style: TextStyle(color: textPrimary, fontSize: 13),
-                        decoration: fieldDecoration(
-                          'Operador / ID',
-                          hint: 'admin',
-                          prefix: Icon(Icons.person_outline,
-                              color: textSecondary, size: 18),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: password.value,
-                        focusNode: passwordFocus,
-                        keyboardType: TextInputType.visiblePassword,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        obscureText: !_passwordVisible,
-                        textInputAction: TextInputAction.done,
-                        onTap: () => _openKeyboard(passwordFocus),
-                        onSubmitted: (_) => _login(),
-                        style: TextStyle(color: textPrimary, fontSize: 13),
-                        decoration: fieldDecoration(
-                          'Contraseña',
-                          hint: 'admin123',
-                          prefix: Icon(Icons.lock_outline,
-                              color: textSecondary, size: 18),
-                          suffix: IconButton(
-                            tooltip: _passwordVisible
-                                ? 'Ocultar contraseña'
-                                : 'Mostrar contraseña',
-                            onPressed: () => setState(
-                                () => _passwordVisible = !_passwordVisible),
-                            icon: Icon(
-                              _passwordVisible
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
+                          const SizedBox(height: 4),
+                          Text(
+                            'SISTEMA DE CONTROL DE FABRICACIÓN',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
                               color: textSecondary,
-                              size: 18,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 1.2,
                             ),
                           ),
-                        ),
+                          const SizedBox(height: 28),
+                          TextField(
+                            controller: user.value,
+                            focusNode: userFocus,
+                            keyboardType: TextInputType.text,
+                            textCapitalization: TextCapitalization.none,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            textInputAction: TextInputAction.next,
+                            onTap: () => _openKeyboard(userFocus),
+                            onEditingComplete: () =>
+                                passwordFocus.requestFocus(),
+                            style: TextStyle(color: textPrimary, fontSize: 13),
+                            decoration: fieldDecoration(
+                              'Operador / ID',
+                              hint: 'admin',
+                              prefix: Icon(Icons.person_outline,
+                                  color: textSecondary, size: 18),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: password.value,
+                            focusNode: passwordFocus,
+                            keyboardType: TextInputType.visiblePassword,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            obscureText: !_passwordVisible,
+                            textInputAction: TextInputAction.done,
+                            onTap: () => _openKeyboard(passwordFocus),
+                            onSubmitted: (_) => _login(),
+                            style: TextStyle(color: textPrimary, fontSize: 13),
+                            decoration: fieldDecoration(
+                              'Contraseña',
+                              hint: 'admin123',
+                              prefix: Icon(Icons.lock_outline,
+                                  color: textSecondary, size: 18),
+                              suffix: IconButton(
+                                tooltip: _passwordVisible
+                                    ? 'Ocultar contraseña'
+                                    : 'Mostrar contraseña',
+                                onPressed: () => setState(
+                                    () => _passwordVisible = !_passwordVisible),
+                                icon: Icon(
+                                  _passwordVisible
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  color: textSecondary,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          techButton(
+                            'ACCEDER AL TALLER',
+                            _login,
+                            icon: Icons.login,
+                            height: 46,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 24),
-                      techButton(
-                        'ACCEDER AL TALLER',
-                        _login,
-                        icon: Icons.login,
-                        height: 46,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
             ),
             if (SilmWindowControls.isCustomFrameSupported)
               const Positioned(
@@ -376,99 +384,6 @@ enum ActivePanel {
   export,
 }
 
-class _ThemeModeSwitch extends StatelessWidget {
-  final bool isDarkMode;
-  final ValueChanged<bool> onChanged;
-
-  const _ThemeModeSwitch({
-    required this.isDarkMode,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-        message: isDarkMode ? 'Activar modo claro' : 'Activar modo oscuro',
-        child: Semantics(
-          button: true,
-          toggled: isDarkMode,
-          label: 'Modo oscuro',
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () => onChanged(!isDarkMode),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeInOut,
-                width: 78,
-                height: 36,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: surfaceElevated,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: borderStrong),
-                ),
-                child: Stack(
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 5),
-                        child: Icon(
-                          Icons.light_mode_rounded,
-                          size: 17,
-                          color: isDarkMode ? textMuted : accentAmber,
-                        ),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 5),
-                        child: Icon(
-                          Icons.dark_mode_rounded,
-                          size: 17,
-                          color: isDarkMode ? accentPetrol : textMuted,
-                        ),
-                      ),
-                    ),
-                    AnimatedAlign(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeInOut,
-                      alignment: isDarkMode
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: surfaceCard,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.16),
-                              blurRadius: 5,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          isDarkMode
-                              ? Icons.dark_mode_rounded
-                              : Icons.light_mode_rounded,
-                          size: 16,
-                          color: isDarkMode ? accentPetrol : accentAmber,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-}
-
 class _SidebarItemWidget extends StatefulWidget {
   final String title;
   final IconData icon;
@@ -480,7 +395,6 @@ class _SidebarItemWidget extends StatefulWidget {
   final bool isDarkMode;
 
   const _SidebarItemWidget({
-    super.key,
     required this.title,
     required this.icon,
     required this.selected,
@@ -514,9 +428,8 @@ class _SidebarItemWidgetState extends State<_SidebarItemWidget> {
         ? widget.primaryColor
         : (_isHovered ? widget.textPrimary : widget.textSecondary);
 
-    final textColor = widget.selected
-        ? widget.primaryColor
-        : widget.textPrimary;
+    final textColor =
+        widget.selected ? widget.primaryColor : widget.textPrimary;
 
     final chevronColor = widget.selected
         ? widget.primaryColor
@@ -580,6 +493,7 @@ class _SidebarItemWidgetState extends State<_SidebarItemWidget> {
 
 class _SidebarUserButton extends StatefulWidget {
   final VoidCallback onTap;
+  final String userName;
   final bool isMenuOpen;
   final bool isDarkMode;
   final Color textPrimary;
@@ -588,6 +502,7 @@ class _SidebarUserButton extends StatefulWidget {
   const _SidebarUserButton({
     super.key,
     required this.onTap,
+    required this.userName,
     required this.isMenuOpen,
     required this.isDarkMode,
     required this.textPrimary,
@@ -636,7 +551,7 @@ class _SidebarUserButtonState extends State<_SidebarUserButton> {
                 ),
                 child: Center(
                   child: Text(
-                    'DE',
+                    widget.userName.substring(0, 1).toUpperCase(),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -649,7 +564,7 @@ class _SidebarUserButtonState extends State<_SidebarUserButton> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Daniel',
+                  widget.userName,
                   style: TextStyle(
                     color: widget.textPrimary,
                     fontSize: 13,
@@ -675,12 +590,14 @@ class _SidebarUserButtonState extends State<_SidebarUserButton> {
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onLogout;
+  final String userEmail;
   final bool isDarkMode;
   final ValueChanged<bool> onThemeModeChanged;
 
   const HomeScreen({
     super.key,
     required this.onLogout,
+    required this.userEmail,
     required this.isDarkMode,
     required this.onThemeModeChanged,
   });
@@ -690,6 +607,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  String get _userName => 'Administrador';
   final GlobalKey _userMenuKey = GlobalKey();
   bool _isPinned = false;
   bool _isHovered = false;
@@ -979,6 +897,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _SidebarUserButton(
                   key: _userMenuKey,
                   onTap: () => _openUserMenu(context),
+                  userName: _userName,
                   isMenuOpen: _isUserMenuOpen,
                   isDarkMode: isVoxelDarkMode,
                   textPrimary: textPrimary,
@@ -1021,7 +940,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       position: RelativeRect.fromLTRB(
         offset.dx,
-        offset.dy - 170,
+        offset.dy - 190,
         offset.dx + size.width,
         offset.dy,
       ),
@@ -1040,11 +959,21 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'dnaielbautista8@gmail.com',
+                _userName,
                 style: TextStyle(
                   color: textPrimary,
                   fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: '-apple-system',
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.userEmail,
+                style: TextStyle(
+                  color: textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
                   fontFamily: '-apple-system',
                 ),
                 overflow: TextOverflow.ellipsis,
@@ -1070,13 +999,17 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Icon(Icons.tune_rounded, size: 16, color: textSecondary),
               const SizedBox(width: 10),
-              Text(
-                'Plantillas y Datos Institucionales',
-                style: TextStyle(
-                  color: textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  fontFamily: '-apple-system',
+              Expanded(
+                child: Text(
+                  'Plantillas y Datos Institucionales',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    fontFamily: '-apple-system',
+                  ),
                 ),
               ),
             ],
@@ -1096,15 +1029,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: textSecondary,
               ),
               const SizedBox(width: 10),
-              Text(
-                widget.isDarkMode
-                    ? 'Cambiar a Modo Claro'
-                    : 'Cambiar a Modo Oscuro',
-                style: TextStyle(
-                  color: textPrimary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  fontFamily: '-apple-system',
+              Expanded(
+                child: Text(
+                  widget.isDarkMode
+                      ? 'Cambiar a Modo Claro'
+                      : 'Cambiar a Modo Oscuro',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    fontFamily: '-apple-system',
+                  ),
                 ),
               ),
             ],
@@ -1204,7 +1141,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     // Saludo centrado tipo macOS
                     Text(
-                      'Hola, Daniel',
+                      'Hola, $_userName',
                       style: TextStyle(
                         color: textPrimary,
                         fontSize: 24,
@@ -1322,7 +1259,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       vertical: 4, horizontal: 8),
                                   child: Text(
                                     'Ver todo el historial técnico (${printVm.allRecords.length}) →',
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       color: accentPetrol,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -1411,7 +1348,8 @@ class _RaycastCommandBarState extends State<_RaycastCommandBar> {
                 child: Text(
                   'Registrar nueva pieza fabricada...',
                   style: TextStyle(
-                    color: _isHovered ? widget.textPrimary : widget.textSecondary,
+                    color:
+                        _isHovered ? widget.textPrimary : widget.textSecondary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w500,
                     letterSpacing: -0.1,
@@ -1624,24 +1562,6 @@ class _MaterialOrderScreenState extends State<MaterialOrderScreen> {
           );
         },
       );
-
-  Widget _orderStatusBadge(String label, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: color.withValues(alpha: 0.35)),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.4,
-          ),
-        ),
-      );
 }
 
 // ==========================================
@@ -1676,25 +1596,21 @@ class _HistoryState extends State<PrintHistoryScreen> {
   String _materialFilter = 'TODOS';
   bool _isCardView = false;
 
-  Map<String, List<PrintRecord>> _groupByMonth(List<PrintRecord> records) {
-    final Map<String, List<PrintRecord>> groups = {};
-    const months = [
-      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-    ];
-    for (final r in records) {
-      final d = DateTime.fromMillisecondsSinceEpoch(r.date);
-      final key = '${months[d.month - 1]} ${d.year}';
-      groups.putIfAbsent(key, () => []).add(r);
-    }
-    return groups;
-  }
-
   static String formatShortDate(int milliseconds) {
     final d = DateTime.fromMillisecondsSinceEpoch(milliseconds);
     const months = [
-      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-      'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic'
     ];
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
@@ -1876,7 +1792,8 @@ class _HistoryState extends State<PrintHistoryScreen> {
             appBar: darkAppBar(
               'HISTORIAL TÉCNICO',
               widget.onToggleMenu ?? () => goBack(context),
-              subtitle: 'Registro completo de órdenes e impresiones del laboratorio',
+              subtitle:
+                  'Registro completo de órdenes e impresiones del laboratorio',
               leadingWidget: widget.onToggleMenu != null
                   ? const SidebarToggleIcon()
                   : null,
@@ -1934,9 +1851,8 @@ class _HistoryState extends State<PrintHistoryScreen> {
                                     boxShadow: [
                                       BoxShadow(
                                         color: Colors.black.withValues(
-                                            alpha: isVoxelDarkMode
-                                                ? 0.2
-                                                : 0.03),
+                                            alpha:
+                                                isVoxelDarkMode ? 0.2 : 0.03),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
@@ -2063,58 +1979,6 @@ class _HistoryState extends State<PrintHistoryScreen> {
         ),
       );
 
-  Widget _buildSectionHeader(String title, int count, double grams) {
-    final gramsStr = grams % 1 == 0
-        ? '${grams.toInt()} g'
-        : '${grams.toStringAsFixed(1)} g';
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 2, left: 2, right: 2),
-      child: Row(
-        children: [
-          Icon(Icons.calendar_month_outlined, size: 14, color: textSecondary),
-          const SizedBox(width: 6),
-          Text(
-            title.toUpperCase(),
-            style: TextStyle(
-              color: textSecondary,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-              fontFamily: '-apple-system',
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: surfaceElevated,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: borderSubtle),
-            ),
-            child: Text(
-              '$count ${count == 1 ? 'impresión' : 'impresiones'} • $gramsStr',
-              style: TextStyle(
-                color: textSecondary,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                fontFamily: '-apple-system',
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: borderSubtle.withValues(alpha: 0.6),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildCardsGrid(List<PrintRecord> records, double maxWidth) {
     final double cardWidth = maxWidth > 1400
         ? (maxWidth - 32 - 42) / 4
@@ -2155,7 +2019,8 @@ class _HistoryState extends State<PrintHistoryScreen> {
           border: Border.all(color: borderSubtle),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isVoxelDarkMode ? 0.2 : 0.03),
+              color:
+                  Colors.black.withValues(alpha: isVoxelDarkMode ? 0.2 : 0.03),
               blurRadius: 4,
               offset: const Offset(0, 1),
             ),
@@ -2181,7 +2046,8 @@ class _HistoryState extends State<PrintHistoryScreen> {
             prefixIcon: Icon(Icons.search_rounded, size: 18, color: textMuted),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
-                    icon: Icon(Icons.cancel_rounded, size: 18, color: textMuted),
+                    icon:
+                        Icon(Icons.cancel_rounded, size: 18, color: textMuted),
                     splashRadius: 16,
                     onPressed: () {
                       _searchController.clear();
@@ -2439,8 +2305,8 @@ class _HistoryState extends State<PrintHistoryScreen> {
             ),
             boxShadow: [
               BoxShadow(
-                color:
-                    Colors.black.withValues(alpha: isVoxelDarkMode ? 0.2 : 0.03),
+                color: Colors.black
+                    .withValues(alpha: isVoxelDarkMode ? 0.2 : 0.03),
                 blurRadius: 4,
                 offset: const Offset(0, 1),
               ),
@@ -2528,8 +2394,8 @@ class _HistoryState extends State<PrintHistoryScreen> {
                     boxShadow: !_isCardView
                         ? [
                             BoxShadow(
-                              color: Colors.black
-                                  .withValues(alpha: isVoxelDarkMode ? 0.2 : 0.06),
+                              color: Colors.black.withValues(
+                                  alpha: isVoxelDarkMode ? 0.2 : 0.06),
                               blurRadius: 3,
                               offset: const Offset(0, 1),
                             ),
@@ -2578,8 +2444,8 @@ class _HistoryState extends State<PrintHistoryScreen> {
                     boxShadow: _isCardView
                         ? [
                             BoxShadow(
-                              color: Colors.black
-                                  .withValues(alpha: isVoxelDarkMode ? 0.2 : 0.06),
+                              color: Colors.black.withValues(
+                                  alpha: isVoxelDarkMode ? 0.2 : 0.06),
                               blurRadius: 3,
                               offset: const Offset(0, 1),
                             ),
@@ -2712,7 +2578,8 @@ class _HistoryState extends State<PrintHistoryScreen> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.layers_outlined, size: 14, color: accentPetrol),
+                const Icon(Icons.layers_outlined,
+                    size: 14, color: accentPetrol),
                 const SizedBox(width: 5),
                 Text(
                   '$count ${count == 1 ? 'impresión' : 'impresiones'}',
@@ -2747,7 +2614,8 @@ class _HistoryState extends State<PrintHistoryScreen> {
                 decoration: BoxDecoration(
                   color: accentPetrol.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: accentPetrol.withValues(alpha: 0.3)),
+                  border:
+                      Border.all(color: accentPetrol.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -3295,9 +3163,8 @@ class _PrintRecordRowState extends State<_PrintRecordRow> {
     );
 
     final baseRowColor = isVoxelDarkMode ? surfaceCard : Colors.white;
-    final hoverRowColor = isVoxelDarkMode
-        ? const Color(0xFF232834)
-        : const Color(0xFFF3F5F8);
+    final hoverRowColor =
+        isVoxelDarkMode ? const Color(0xFF232834) : const Color(0xFFF3F5F8);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -3423,8 +3290,8 @@ class _PrintRecordRowState extends State<_PrintRecordRow> {
                     ),
                   ],
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 5, vertical: 1),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(
                       color: surfaceElevated,
                       borderRadius: BorderRadius.circular(4),
@@ -3448,154 +3315,154 @@ class _PrintRecordRowState extends State<_PrintRecordRow> {
         ),
         const SizedBox(width: 16),
 
-            // 2. Columna: SOLICITANTE
-            Expanded(
-              flex: 3,
-              child: (r.requesterName ?? '').trim().isNotEmpty
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          r.requesterName!.trim(),
-                          style: TextStyle(
-                            color: textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.1,
-                            fontFamily: '-apple-system',
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${r.requesterType ?? 'Solicitante'}${r.requesterId != null && r.requesterId!.isNotEmpty ? ' • ${r.requesterId}' : ''}',
-                          style: TextStyle(
-                            color: textSecondary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w400,
-                            fontFamily: '-apple-system',
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    )
-                  : Text(
-                      'Sin solicitante',
+        // 2. Columna: SOLICITANTE
+        Expanded(
+          flex: 3,
+          child: (r.requesterName ?? '').trim().isNotEmpty
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      r.requesterName!.trim(),
                       style: TextStyle(
-                        color: textMuted,
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
+                        color: textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.1,
+                        fontFamily: '-apple-system',
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${r.requesterType ?? 'Solicitante'}${r.requesterId != null && r.requesterId!.isNotEmpty ? ' • ${r.requesterId}' : ''}',
+                      style: TextStyle(
+                        color: textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w400,
+                        fontFamily: '-apple-system',
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                )
+              : Text(
+                  'Sin solicitante',
+                  style: TextStyle(
+                    color: textMuted,
+                    fontSize: 12,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+        ),
+        const SizedBox(width: 14),
+
+        // 3. Columna: MATERIAL E IMPRESORA
+        Expanded(
+          flex: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildMaterialSubtitle(distinctMaterials),
+              const SizedBox(height: 2.5),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      (r.printerName ?? '').trim().isNotEmpty
+                          ? r.printerName!
+                          : 'Estándar',
+                      style: TextStyle(
+                        color: textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w400,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if ((r.printTime ?? '').trim().isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4.5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: surfaceElevated,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: borderSubtle),
+                      ),
+                      child: Text(
+                        '⏱ ${r.printTime}',
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-            ),
-            const SizedBox(width: 14),
-
-            // 3. Columna: MATERIAL E IMPRESORA
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildMaterialSubtitle(distinctMaterials),
-                  const SizedBox(height: 2.5),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          (r.printerName ?? '').trim().isNotEmpty
-                              ? r.printerName!
-                              : 'Estándar',
-                          style: TextStyle(
-                            color: textSecondary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w400,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if ((r.printTime ?? '').trim().isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 4.5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: surfaceElevated,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: borderSubtle),
-                          ),
-                          child: Text(
-                            '⏱ ${r.printTime}',
-                            style: TextStyle(
-                              color: textSecondary,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  ],
                 ],
               ),
-            ),
-            const SizedBox(width: 14),
+            ],
+          ),
+        ),
+        const SizedBox(width: 14),
 
-            // 4. Columna: FECHA
-            SizedBox(
-              width: 85,
-              child: Text(
-                _HistoryState.formatShortDate(r.date),
+        // 4. Columna: FECHA
+        SizedBox(
+          width: 85,
+          child: Text(
+            _HistoryState.formatShortDate(r.date),
+            style: TextStyle(
+              color: textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              fontFamily: '-apple-system',
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+
+        // 5. Columna: CONSUMO
+        SizedBox(
+          width: 85,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                totalGramsStr,
                 style: TextStyle(
-                  color: textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+                  color: textPrimary,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
                   fontFamily: '-apple-system',
                 ),
               ),
-            ),
-            const SizedBox(width: 14),
-
-            // 5. Columna: CONSUMO
-            SizedBox(
-              width: 85,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    totalGramsStr,
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                      fontFamily: '-apple-system',
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    isMultiQty ? unitGramsStr : 'total',
-                    style: TextStyle(
-                      color: textMuted,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 1),
+              Text(
+                isMultiQty ? unitGramsStr : 'total',
+                style: TextStyle(
+                  color: textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
 
-            // 6. Columna: OPCIONES
-            optionsMenu,
-          ],
-        );
-      }
+        // 6. Columna: OPCIONES
+        optionsMenu,
+      ],
+    );
+  }
 
   Widget _buildNarrowLayout(
     PrintRecord r,
@@ -3903,8 +3770,6 @@ class _PrintRecordCardState extends State<_PrintRecordCard> {
     }
 
     final primaryColor = distinctMaterials.first.voxelColor;
-    final swatchColor = primaryColor.color;
-    final isSwatchTooLight = swatchColor.computeLuminance() > 0.85;
     final isMultiQty = r.cantidad > 1;
 
     final hasProjectName = (r.projectName ?? '').trim().isNotEmpty;
@@ -3973,14 +3838,14 @@ class _PrintRecordCardState extends State<_PrintRecordCard> {
             ),
           ),
           const PopupMenuDivider(height: 1),
-          PopupMenuItem(
+          const PopupMenuItem(
             value: 'delete',
             height: 36,
             child: Row(
               children: [
-                const Icon(Icons.delete_outline, size: 15, color: semanticDanger),
-                const SizedBox(width: 8),
-                const Text('Eliminar',
+                Icon(Icons.delete_outline, size: 15, color: semanticDanger),
+                SizedBox(width: 8),
+                Text('Eliminar',
                     style: TextStyle(
                         color: semanticDanger,
                         fontSize: 12.5,
@@ -4041,8 +3906,8 @@ class _PrintRecordCardState extends State<_PrintRecordCard> {
               Row(
                 children: [
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 7, vertical: 2.5),
                     decoration: BoxDecoration(
                       color: surfaceElevated,
                       borderRadius: BorderRadius.circular(5),
@@ -4667,7 +4532,8 @@ class _FormState extends State<PrintFormScreen> {
     final candidates = inventoryVm.inventoryItems
         .where((i) =>
             i.stockActual > 0 &&
-            i.material.trim().toLowerCase() == materialType.trim().toLowerCase())
+            i.material.trim().toLowerCase() ==
+                materialType.trim().toLowerCase())
         .toList();
     if (candidates.isEmpty) return null;
     if (targetColorValue == null) {
@@ -4744,8 +4610,7 @@ class _FormState extends State<PrintFormScreen> {
         final spool = _findMatchingSpool(f.type, f.colorValue);
         final closest =
             f.colorValue != null ? _closestVoxelColor(f.colorValue!) : null;
-        final gramsPerPiece =
-            cantidad > 1 ? (f.grams / cantidad) : f.grams;
+        final gramsPerPiece = cantidad > 1 ? (f.grams / cantidad) : f.grams;
         final spoolColorInt =
             spool != null ? _parseColorHexInt(spool.colorHex) : null;
         final fallbackBrand = parsed.sourceFormat.startsWith('Flashforge')
@@ -4784,7 +4649,8 @@ class _FormState extends State<PrintFormScreen> {
         specs.add('Relleno: ${parsed.infillDensity}');
       }
       if (specs.isNotEmpty) {
-        notes.text = 'Importado de ${parsed.sourceFormat} (${specs.join(' · ')})';
+        notes.text =
+            'Importado de ${parsed.sourceFormat} (${specs.join(' · ')})';
       }
     }
 
@@ -7259,7 +7125,6 @@ class AcademicSemesterInfo {
   }
 }
 
-
 class _AnalyticsState extends State<AnalyticsScreen> {
   late final PrintViewModel vm;
   bool _ownsVm = false;
@@ -7275,7 +7140,6 @@ class _AnalyticsState extends State<AnalyticsScreen> {
   AnalyticsSection _selectedSection = AnalyticsSection.resumen;
   bool _showAllSpools = false;
   bool _compactViewingDetail = false;
-
 
   // Inspector lateral deslizante (detalle de pieza)
   _TopPieceStat? _inspectedPiece;
@@ -7293,20 +7157,16 @@ class _AnalyticsState extends State<AnalyticsScreen> {
       _isDarkMode ? const Color(0xFF409CFF) : const Color(0xFF0071E3);
   Color get cardBg => surfaceCard;
   Color get cardBorderColor => borderSubtle;
-  Color get textPrimary => isVoxelDarkMode
-      ? const Color(0xFFF1F3F6)
-      : const Color(0xFF1D1D1F);
-  Color get textSecondary => isVoxelDarkMode
-      ? const Color(0xFFA7AFBD)
-      : const Color(0xFF7A7A7A);
+  Color get textPrimary =>
+      isVoxelDarkMode ? const Color(0xFFF1F3F6) : const Color(0xFF1D1D1F);
+  Color get textSecondary =>
+      isVoxelDarkMode ? const Color(0xFFA7AFBD) : const Color(0xFF7A7A7A);
   Color get surfaceWindow => bgBase;
   Color get dividerColor => borderSubtle;
-  Color get segmentedBg => _isDarkMode
-      ? const Color(0xFF242832)
-      : const Color(0xFFEBEBF0);
-  Color get segmentedActiveBg => _isDarkMode
-      ? const Color(0xFF1B1E25)
-      : const Color(0xFFFFFFFF);
+  Color get segmentedBg =>
+      _isDarkMode ? const Color(0xFF242832) : const Color(0xFFEBEBF0);
+  Color get segmentedActiveBg =>
+      _isDarkMode ? const Color(0xFF1B1E25) : const Color(0xFFFFFFFF);
 
   @override
   void initState() {
@@ -7616,9 +7476,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
           }
         }
 
-        final uniqueTotalRequesters = uniqueStudents.length +
-            uniqueFaculty.length +
-            uniqueOthers.length;
+        final uniqueTotalRequesters =
+            uniqueStudents.length + uniqueFaculty.length + uniqueOthers.length;
 
         // 4. Estado de inventario y stock disponible
         double inventoryStockGrams = 0.0;
@@ -7655,7 +7514,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
             peakPieces = pt.pieces;
           }
         }
-        final peakName = monthlyPoints.isNotEmpty ? monthlyPoints[peakIndex].label : '';
+        final peakName =
+            monthlyPoints.isNotEmpty ? monthlyPoints[peakIndex].label : '';
 
         String dominantMat = 'PLA';
         double dominantGrams = 0.0;
@@ -7665,7 +7525,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
             dominantMat = entry.key;
           }
         }
-        final dominantPct = displayedGrams > 0 ? (dominantGrams / displayedGrams) : 0.0;
+        final dominantPct =
+            displayedGrams > 0 ? (dominantGrams / displayedGrams) : 0.0;
 
         final topProjPct = (topPieces.isNotEmpty && displayedGrams > 0)
             ? (topPieces.first.totalGrams / displayedGrams)
@@ -7679,17 +7540,19 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         final almacenStatus = lowStockItems.isNotEmpty
             ? 'Atención requerida'
             : (activeSpoolsCount == 0 ? 'Stock crítico' : 'Stock óptimo');
-        final almacenVariant = lowStockItems.isNotEmpty
-            ? 1
-            : (activeSpoolsCount == 0 ? 2 : 0);
+        final almacenVariant =
+            lowStockItems.isNotEmpty ? 1 : (activeSpoolsCount == 0 ? 2 : 0);
 
         final sortedPrinters = printerUsageMap.keys.toList()
-          ..sort((a, b) => printerUsageMap[b]!.grams.compareTo(printerUsageMap[a]!.grams));
+          ..sort((a, b) =>
+              printerUsageMap[b]!.grams.compareTo(printerUsageMap[a]!.grams));
 
         // Vista previa dinámica para los items del menú izquierdo
-        final previewResumen = '\$${totalPeriodCost.toStringAsFixed(2)} · ${(displayedGrams / 1000).toStringAsFixed(2)} kg';
+        final previewResumen =
+            '\$${totalPeriodCost.toStringAsFixed(2)} · ${(displayedGrams / 1000).toStringAsFixed(2)} kg';
         final previewEvolucion = 'Pico en $peakName';
-        final previewComposicion = '${(dominantPct * 100).toInt()}% $dominantMat';
+        final previewComposicion =
+            '${(dominantPct * 100).toInt()}% $dominantMat';
         final previewProyectos = topPieces.isNotEmpty
             ? '${topPieces.first.name} ${(topProjPct * 100).toInt()}%'
             : 'Sin proyectos';
@@ -7713,9 +7576,11 @@ class _AnalyticsState extends State<AnalyticsScreen> {
             }
           }
           if (compTotalCost > 0) {
-            final diff = ((totalPeriodCost - compTotalCost) / compTotalCost) * 100;
+            final diff =
+                ((totalPeriodCost - compTotalCost) / compTotalCost) * 100;
             isComparisonInversionPositive = diff >= 0;
-            comparisonInversionDelta = '${diff >= 0 ? '+' : ''}${diff.toStringAsFixed(1)}%';
+            comparisonInversionDelta =
+                '${diff >= 0 ? '+' : ''}${diff.toStringAsFixed(1)}%';
           }
         }
 
@@ -7743,7 +7608,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                     );
                   } else if (Navigator.canPop(context)) {
                     leading = IconButton(
-                      icon: Icon(Icons.arrow_back_rounded, color: AnalyticsPalette.textPrimary),
+                      icon: Icon(Icons.arrow_back_rounded,
+                          color: AnalyticsPalette.textPrimary),
                       tooltip: 'Regresar',
                       onPressed: () => goBack(context),
                     );
@@ -7758,7 +7624,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                       activeSemesterLabel: activeSem.term,
                       isCurrent: _selectedPeriod == 'ACTUAL',
                       isPrevious: _selectedPeriod == 'ANTERIOR',
-                      isHistory: _selectedPeriod == 'TODOS' || _selectedPeriod.startsWith('SEM_'),
+                      isHistory: _selectedPeriod == 'TODOS' ||
+                          _selectedPeriod.startsWith('SEM_'),
                       onSelectCurrent: () => setState(() {
                         _selectedPeriod = 'ACTUAL';
                         _selectedMonthKey = null;
@@ -7771,14 +7638,18 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                         _selectedPeriod = val;
                         _selectedMonthKey = null;
                       }),
-                      historyOptions: _getAvailableSemesters().map((s) => (key: s.key, label: s.term)).toList(),
+                      historyOptions: _getAvailableSemesters()
+                          .map((s) => (key: s.key, label: s.term))
+                          .toList(),
                     ),
                     compareWithPrevious: _compareWithPrevious,
-                    onCompareChanged: (val) => setState(() => _compareWithPrevious = val),
+                    onCompareChanged: (val) =>
+                        setState(() => _compareWithPrevious = val),
                     onSearch: () {
                       setState(() {
                         _showSpotlight = true;
-                        Future.microtask(() => _spotlightFocusNode.requestFocus());
+                        Future.microtask(
+                            () => _spotlightFocusNode.requestFocus());
                       });
                     },
                     onExport: () {
@@ -7816,16 +7687,20 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                     case AnalyticsSection.resumen:
                       detailWidget = DetalleResumen(
                         key: const ValueKey('detalle_resumen'),
-                        periodDescription: 'Lo esencial de ${activeSem.term.toLowerCase()}',
+                        periodDescription:
+                            'Lo esencial de ${activeSem.term.toLowerCase()}',
                         totalInversion: totalPeriodCost,
                         totalKg: displayedGrams / 1000.0,
                         totalTandas: displayedRecords.length,
                         totalPiezas: displayedPieces,
-                        avgPiezasPorTanda: displayedRecords.isNotEmpty ? displayedPieces / displayedRecords.length : 0.0,
+                        avgPiezasPorTanda: displayedRecords.isNotEmpty
+                            ? displayedPieces / displayedRecords.length
+                            : 0.0,
                         peakMonth: peakName,
                         peakKg: peakGrams / 1000.0,
                         metricIndex: _metricIndex,
-                        onMetricChanged: (idx) => setState(() => _metricIndex = idx),
+                        onMetricChanged: (idx) =>
+                            setState(() => _metricIndex = idx),
                         chartWidget: _buildChartCanvas(
                           points: monthlyPoints,
                           compPoints: comparativePoints ?? [],
@@ -7833,9 +7708,12 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                           maxVal: maxVal,
                           isAllHistory: activeSem.isAll,
                         ),
-                        filterBanner: _selectedMonthKey != null ? _buildMonthFilterBanner(activeSem) : null,
+                        filterBanner: _selectedMonthKey != null
+                            ? _buildMonthFilterBanner(activeSem)
+                            : null,
                         comparisonInversionDelta: comparisonInversionDelta,
-                        isComparisonInversionPositive: isComparisonInversionPositive,
+                        isComparisonInversionPositive:
+                            isComparisonInversionPositive,
                       );
                       break;
 
@@ -7843,9 +7721,12 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                       detailWidget = DetalleEvolucion(
                         key: const ValueKey('detalle_evolucion'),
                         peakMonth: peakName,
-                        peakVal: _metricIndex == 0 ? peakGrams : peakPieces.toDouble(),
+                        peakVal: _metricIndex == 0
+                            ? peakGrams
+                            : peakPieces.toDouble(),
                         metricIndex: _metricIndex,
-                        onMetricChanged: (idx) => setState(() => _metricIndex = idx),
+                        onMetricChanged: (idx) =>
+                            setState(() => _metricIndex = idx),
                         chartWidget: _buildChartCanvas(
                           points: monthlyPoints,
                           compPoints: comparativePoints ?? [],
@@ -7853,38 +7734,72 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                           maxVal: maxVal,
                           isAllHistory: activeSem.isAll,
                         ),
-                        filterBanner: _selectedMonthKey != null ? _buildMonthFilterBanner(activeSem) : null,
+                        filterBanner: _selectedMonthKey != null
+                            ? _buildMonthFilterBanner(activeSem)
+                            : null,
                       );
                       break;
 
                     case AnalyticsSection.composicion:
-                      final slices = <({String label, double grams, Color color, double percentage})>[];
+                      final slices = <({
+                        String label,
+                        double grams,
+                        Color color,
+                        double percentage
+                      })>[];
                       if (_distributionTabIndex == 0) {
-                        final sorted = materialMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+                        final sorted = materialMap.entries.toList()
+                          ..sort((a, b) => b.value.compareTo(a.value));
                         for (final e in sorted) {
-                          final pct = displayedGrams > 0 ? (e.value / displayedGrams) : 0.0;
-                          final col = findVoxelColor(value: null, name: e.key).color;
-                          slices.add((label: e.key, grams: e.value, color: col, percentage: pct));
+                          final pct = displayedGrams > 0
+                              ? (e.value / displayedGrams)
+                              : 0.0;
+                          final col =
+                              findVoxelColor(value: null, name: e.key).color;
+                          slices.add((
+                            label: e.key,
+                            grams: e.value,
+                            color: col,
+                            percentage: pct
+                          ));
                         }
                       } else if (_distributionTabIndex == 1) {
-                        final sorted = categoryMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+                        final sorted = categoryMap.entries.toList()
+                          ..sort((a, b) => b.value.compareTo(a.value));
                         for (final e in sorted) {
-                          final pct = displayedGrams > 0 ? (e.value / displayedGrams) : 0.0;
-                          slices.add((label: e.key, grams: e.value, color: AnalyticsPalette.accent, percentage: pct));
+                          final pct = displayedGrams > 0
+                              ? (e.value / displayedGrams)
+                              : 0.0;
+                          slices.add((
+                            label: e.key,
+                            grams: e.value,
+                            color: AnalyticsPalette.accent,
+                            percentage: pct
+                          ));
                         }
                       } else {
-                        final sorted = colorMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+                        final sorted = colorMap.entries.toList()
+                          ..sort((a, b) => b.value.compareTo(a.value));
                         for (final e in sorted) {
-                          final pct = displayedGrams > 0 ? (e.value / displayedGrams) : 0.0;
-                          final col = findVoxelColor(value: null, name: e.key).color;
-                          slices.add((label: e.key, grams: e.value, color: col, percentage: pct));
+                          final pct = displayedGrams > 0
+                              ? (e.value / displayedGrams)
+                              : 0.0;
+                          final col =
+                              findVoxelColor(value: null, name: e.key).color;
+                          slices.add((
+                            label: e.key,
+                            grams: e.value,
+                            color: col,
+                            percentage: pct
+                          ));
                         }
                       }
 
                       detailWidget = DetalleComposicion(
                         key: const ValueKey('detalle_composicion'),
                         tabIndex: _distributionTabIndex,
-                        onTabChanged: (idx) => setState(() => _distributionTabIndex = idx),
+                        onTabChanged: (idx) =>
+                            setState(() => _distributionTabIndex = idx),
                         slices: slices,
                         totalGrams: displayedGrams,
                         dominantLabel: dominantMat,
@@ -7894,7 +7809,9 @@ class _AnalyticsState extends State<AnalyticsScreen> {
 
                     case AnalyticsSection.proyectos:
                       final projs = topPieces.take(5).map((p) {
-                        final pct = displayedGrams > 0 ? (p.totalGrams / displayedGrams) : 0.0;
+                        final pct = displayedGrams > 0
+                            ? (p.totalGrams / displayedGrams)
+                            : 0.0;
                         return (
                           name: p.name,
                           pieces: p.totalUnits,
@@ -7919,7 +7836,9 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                     case AnalyticsSection.impresoras:
                       final pList = sortedPrinters.map((name) {
                         final s = printerUsageMap[name]!;
-                        final pct = displayedGrams > 0 ? (s.grams / displayedGrams) : 0.0;
+                        final pct = displayedGrams > 0
+                            ? (s.grams / displayedGrams)
+                            : 0.0;
                         return (
                           name: name,
                           grams: s.grams,
@@ -7934,7 +7853,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                         activePrintersCount: sortedPrinters.length,
                         printers: pList,
                         showAll: _showAllPrinters,
-                        onToggleShowAll: () => setState(() => _showAllPrinters = !_showAllPrinters),
+                        onToggleShowAll: () => setState(
+                            () => _showAllPrinters = !_showAllPrinters),
                       );
                       break;
 
@@ -7942,16 +7862,20 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                       final spoolsList = inventoryItems
                           .where((it) => it.stockActual > 0.001)
                           .map((it) {
-                            final pct = it.stockInicial > 0 ? (it.stockActual / it.stockInicial) : 1.0;
-                            final col = findVoxelColor(hex: it.colorHex, name: it.color).color;
-                            final name = '${it.material} ${it.color}'.trim();
-                            return (
-                              name: name,
-                              color: col,
-                              remainingGrams: it.stockActual,
-                              percentage: pct,
-                            );
-                          }).toList();
+                        final pct = it.stockInicial > 0
+                            ? (it.stockActual / it.stockInicial)
+                            : 1.0;
+                        final col =
+                            findVoxelColor(hex: it.colorHex, name: it.color)
+                                .color;
+                        final name = '${it.material} ${it.color}'.trim();
+                        return (
+                          name: name,
+                          color: col,
+                          remainingGrams: it.stockActual,
+                          percentage: pct,
+                        );
+                      }).toList();
 
                       detailWidget = DetalleAlmacen(
                         key: const ValueKey('detalle_almacen'),
@@ -7962,7 +7886,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                         activeSpoolsCount: activeSpoolsCount,
                         spools: spoolsList,
                         showAll: _showAllSpools,
-                        onToggleShowAll: () => setState(() => _showAllSpools = !_showAllSpools),
+                        onToggleShowAll: () =>
+                            setState(() => _showAllSpools = !_showAllSpools),
                       );
                       break;
 
@@ -8000,13 +7925,17 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                                     decoration: BoxDecoration(
                                       color: AnalyticsPalette.cardBg,
                                       borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(color: AnalyticsPalette.border, width: 1),
+                                      border: Border.all(
+                                          color: AnalyticsPalette.border,
+                                          width: 1),
                                       boxShadow: AnalyticsPalette.cardShadow,
                                     ),
-                                    padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 26),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 30, vertical: 26),
                                     child: SingleChildScrollView(
                                       child: AnimatedSwitcher(
-                                        duration: const Duration(milliseconds: 180),
+                                        duration:
+                                            const Duration(milliseconds: 180),
                                         child: detailWidget,
                                       ),
                                     ),
@@ -8024,14 +7953,17 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                       bodyContent = Column(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 12),
                             color: AnalyticsPalette.background,
                             child: Row(
                               children: [
                                 IconButton(
-                                  icon: Icon(Icons.arrow_back_rounded, color: AnalyticsPalette.textPrimary),
+                                  icon: Icon(Icons.arrow_back_rounded,
+                                      color: AnalyticsPalette.textPrimary),
                                   tooltip: 'Volver a secciones',
-                                  onPressed: () => setState(() => _compactViewingDetail = false),
+                                  onPressed: () => setState(
+                                      () => _compactViewingDetail = false),
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -8053,10 +7985,12 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                                 decoration: BoxDecoration(
                                   color: AnalyticsPalette.cardBg,
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: AnalyticsPalette.border, width: 1),
+                                  border: Border.all(
+                                      color: AnalyticsPalette.border, width: 1),
                                   boxShadow: AnalyticsPalette.cardShadow,
                                 ),
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 20),
                                 child: detailWidget,
                               ),
                             ),
@@ -8098,12 +8032,6 @@ class _AnalyticsState extends State<AnalyticsScreen> {
       },
     );
   }
-
-
-
-
-
-
 
   // --- BANNER DE MES FILTRADO ---
   Widget _buildMonthFilterBanner(AcademicSemesterInfo activeSem) {
@@ -8163,10 +8091,6 @@ class _AnalyticsState extends State<AnalyticsScreen> {
       ),
     );
   }
-
-
-
-
 
   Widget _buildChartCanvas({
     required List<_MonthlyDataPoint> points,
@@ -8246,14 +8170,6 @@ class _AnalyticsState extends State<AnalyticsScreen> {
 
     return chartWidget;
   }
-
-
-
-
-
-
-
-
 
   Widget _buildSlidingInspector(
     List<PrintRecord> allRecords,
@@ -8941,7 +8857,6 @@ class _AnalyticsState extends State<AnalyticsScreen> {
 // PINTORES PERSONALIZADOS PARA EL DASHBOARD MACOS
 // ==========================================
 
-
 class _MacProductionChartPainter extends CustomPainter {
   final List<_MonthlyDataPoint> points;
   final List<_MonthlyDataPoint> compPoints;
@@ -9093,7 +9008,8 @@ class _MacProductionChartPainter extends CustomPainter {
     for (int i = 0; i < count; i++) {
       final p = coords[i];
       final isPeak = i == peakIndex && maxVal > 0;
-      final val = metricIndex == 0 ? points[i].grams : points[i].pieces.toDouble();
+      final val =
+          metricIndex == 0 ? points[i].grams : points[i].pieces.toDouble();
       final monthKey = '${points[i].year}-${points[i].label}';
       final isSelectedMonth = selectedMonthKey == monthKey;
 
@@ -9155,9 +9071,12 @@ class _MacProductionChartPainter extends CustomPainter {
         // Fondo y borde de la píldora
         canvas.drawRRect(
           rrect,
-          Paint()..color = isDark
-              ? (isSelectedMonth ? const Color(0xFF1E2540) : const Color(0xFF1A1C23))
-              : (isSelectedMonth ? const Color(0xFFEEF2FF) : Colors.white),
+          Paint()
+            ..color = isDark
+                ? (isSelectedMonth
+                    ? const Color(0xFF1E2540)
+                    : const Color(0xFF1A1C23))
+                : (isSelectedMonth ? const Color(0xFFEEF2FF) : Colors.white),
         );
         canvas.drawRRect(
           rrect,
@@ -9190,13 +9109,15 @@ class _MacProductionChartPainter extends CustomPainter {
         text: points[i].label,
         style: isPeak || isSelectedMonth
             ? TextStyle(
-                color: isDark ? const Color(0xFFF4F4F5) : const Color(0xFF111827),
+                color:
+                    isDark ? const Color(0xFFF4F4F5) : const Color(0xFF111827),
                 fontWeight: FontWeight.w700,
                 fontSize: 10,
                 fontFamily: 'Inter',
               )
             : TextStyle(
-                color: isDark ? const Color(0xFFA1A1AA) : const Color(0xFF5B6472),
+                color:
+                    isDark ? const Color(0xFFA1A1AA) : const Color(0xFF5B6472),
                 fontWeight: FontWeight.w500,
                 fontSize: 10,
                 fontFamily: 'Inter',
@@ -10313,11 +10234,11 @@ class _ExportState extends State<ExportScreen> {
         final rows = _buildSummaryRows(_availablePrints);
         final pLabel = _getPeriodLabel();
         if (format == 'PDF') {
-          await _savePdf(rows, _availablePrints,
-              'SILM - REPORTE DE PRODUCCIÓN ($pLabel)');
+          await _savePdf(
+              rows, _availablePrints, 'SILM - REPORTE DE PRODUCCIÓN ($pLabel)');
         } else {
-          await _saveExcel(rows, _availablePrints,
-              'SILM - REPORTE DE PRODUCCIÓN ($pLabel)');
+          await _saveExcel(
+              rows, _availablePrints, 'SILM - REPORTE DE PRODUCCIÓN ($pLabel)');
         }
       } else {
         final rows = _availableInventory.map((item) {
@@ -11425,9 +11346,7 @@ Widget _buildInventoryStatusPill({
     border = isDarkMode
         ? const Color(0xFFEF4444).withValues(alpha: 0.32)
         : const Color(0xFFFECACA);
-    text = isDarkMode
-        ? const Color(0xFFF87171)
-        : const Color(0xFFDC2626);
+    text = isDarkMode ? const Color(0xFFF87171) : const Color(0xFFDC2626);
   } else if (isLow) {
     label = 'Bajo stock';
     bg = isDarkMode
@@ -11436,9 +11355,7 @@ Widget _buildInventoryStatusPill({
     border = isDarkMode
         ? const Color(0xFFF97316).withValues(alpha: 0.32)
         : const Color(0xFFFED7AA);
-    text = isDarkMode
-        ? const Color(0xFFFB923C)
-        : const Color(0xFFEA580C);
+    text = isDarkMode ? const Color(0xFFFB923C) : const Color(0xFFEA580C);
   } else if (isEnUso) {
     label = 'En uso';
     bg = isDarkMode
@@ -11447,9 +11364,7 @@ Widget _buildInventoryStatusPill({
     border = isDarkMode
         ? const Color(0xFFF59E0B).withValues(alpha: 0.32)
         : const Color(0xFFFDE68A);
-    text = isDarkMode
-        ? const Color(0xFFFBBF24)
-        : const Color(0xFFD97706);
+    text = isDarkMode ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
   } else {
     label = 'Sellado';
     bg = isDarkMode
@@ -11458,9 +11373,7 @@ Widget _buildInventoryStatusPill({
     border = isDarkMode
         ? const Color(0xFF10B981).withValues(alpha: 0.32)
         : const Color(0xFFA7F3D0);
-    text = isDarkMode
-        ? const Color(0xFF34D399)
-        : const Color(0xFF059669);
+    text = isDarkMode ? const Color(0xFF34D399) : const Color(0xFF059669);
   }
 
   return Container(
@@ -11495,7 +11408,6 @@ Widget _buildInventoryStatusPill({
     ),
   );
 }
-
 
 class _SpoolVectorIconPainter extends CustomPainter {
   final Color filamentColor;
@@ -11594,9 +11506,7 @@ class _SpoolVectorIconPainter extends CustomPainter {
     );
     final frontFlangePaint = Paint()
       ..isAntiAlias = true
-      ..color = (isDarkMode
-              ? const Color(0xFF1E1E22)
-              : const Color(0xFFE2E8F0))
+      ..color = (isDarkMode ? const Color(0xFF1E1E22) : const Color(0xFFE2E8F0))
           .withValues(alpha: 0.92)
       ..style = PaintingStyle.fill;
     canvas.drawOval(frontFlangeRect, frontFlangePaint);
@@ -11663,14 +11573,10 @@ class _SpoolIconWidget extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: isDarkMode
-            ? const Color(0xFF18181B)
-            : const Color(0xFFF1F5F9),
+        color: isDarkMode ? const Color(0xFF18181B) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDarkMode
-              ? const Color(0xFF26262B)
-              : const Color(0xFFE2E8F0),
+          color: isDarkMode ? const Color(0xFF26262B) : const Color(0xFFE2E8F0),
           width: 1.0,
         ),
         boxShadow: [
@@ -11712,7 +11618,6 @@ class _InventoryGridCardWidget extends StatefulWidget {
   final Color semanticDanger;
 
   const _InventoryGridCardWidget({
-    super.key,
     required this.item,
     required this.onTap,
     required this.onAction,
@@ -12135,7 +12040,6 @@ class _InventoryTableRowWidget extends StatefulWidget {
   final Function(String) onAction;
 
   const _InventoryTableRowWidget({
-    super.key,
     required this.item,
     required this.spoolColor,
     required this.ratio,
@@ -12205,7 +12109,8 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                     ),
                     const SizedBox(width: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5.5, vertical: 2),
                       decoration: BoxDecoration(
                         color: widget.accentPetrol.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(5),
@@ -12242,7 +12147,8 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
               Expanded(
                 flex: 2,
                 child: Text(
-                  item.brand.trim().isNotEmpty && item.brand.trim() != 'Genérica'
+                  item.brand.trim().isNotEmpty &&
+                          item.brand.trim() != 'Genérica'
                       ? item.brand
                       : 'Genérica',
                   style: TextStyle(
@@ -12279,9 +12185,8 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                 child: Text(
                   '${item.stockActual.toInt()} g / ${item.stockInicial.toInt()} g',
                   style: TextStyle(
-                    color: widget.low
-                        ? widget.semanticDanger
-                        : widget.textPrimary,
+                    color:
+                        widget.low ? widget.semanticDanger : widget.textPrimary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     fontFamily: '-apple-system',
@@ -12460,7 +12365,7 @@ class _InventoryState extends State<InventoryScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String statusFilter = 'Todos'; // 'Todos', 'Activos', 'Bajo', 'Agotados'
   String materialFilter = 'Todos';
-  bool isGridView = true;
+  int inventoryView = 0;
 
   @override
   void initState() {
@@ -12699,6 +12604,20 @@ class _InventoryState extends State<InventoryScreen> {
     }
   }
 
+  Future<void> _openExternalMaterialForm() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddProductScreen(vm: vm, isExternal: true),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _ExternalMaterialsDialog(vm: vm),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: vm,
@@ -12783,7 +12702,8 @@ class _InventoryState extends State<InventoryScreen> {
                         builder: (_) => AddProductScreen(vm: vm),
                       ),
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
+                    icon: const Icon(Icons.add_rounded,
+                        size: 18, color: Colors.white),
                     label: const Text(
                       'Nuevo Carrete',
                       style: TextStyle(
@@ -12798,6 +12718,32 @@ class _InventoryState extends State<InventoryScreen> {
                       backgroundColor: accentPetrol,
                       foregroundColor: Colors.white,
                       elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: OutlinedButton.icon(
+                    onPressed: _openExternalMaterialForm,
+                    icon: const Icon(Icons.inventory_2_outlined,
+                        size: 16, color: accentPetrol),
+                    label: const Text(
+                      'Material externo',
+                      style: TextStyle(
+                        color: accentPetrol,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 0),
+                      side: const BorderSide(color: accentPetrol),
+                      foregroundColor: accentPetrol,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -12919,15 +12865,22 @@ class _InventoryState extends State<InventoryScreen> {
                             _buildViewSegmentButton(
                               icon: Icons.grid_view_rounded,
                               tooltip: 'Cuadrícula (Estante)',
-                              isSelected: isGridView,
-                              onTap: () => setState(() => isGridView = true),
+                              isSelected: inventoryView == 0,
+                              onTap: () => setState(() => inventoryView = 0),
                             ),
                             const SizedBox(width: 2),
                             _buildViewSegmentButton(
                               icon: Icons.view_headline_rounded,
                               tooltip: 'Tabla Técnica',
-                              isSelected: !isGridView,
-                              onTap: () => setState(() => isGridView = false),
+                              isSelected: inventoryView == 1,
+                              onTap: () => setState(() => inventoryView = 1),
+                            ),
+                            const SizedBox(width: 2),
+                            _buildViewSegmentButton(
+                              icon: Icons.description_outlined,
+                              tooltip: 'Formato institucional',
+                              isSelected: inventoryView == 2,
+                              onTap: () => setState(() => inventoryView = 2),
                             ),
                           ],
                         ),
@@ -12965,7 +12918,7 @@ class _InventoryState extends State<InventoryScreen> {
                               ],
                             ),
                           )
-                        : isGridView
+                        : inventoryView == 0
                             ? GridView.builder(
                                 padding: const EdgeInsets.only(bottom: 16),
                                 gridDelegate:
@@ -12995,7 +12948,9 @@ class _InventoryState extends State<InventoryScreen> {
                                   );
                                 },
                               )
-                            : _inventoryTable(items),
+                            : inventoryView == 1
+                                ? _inventoryTable(items)
+                                : _institutionalInventoryView(items),
                   ),
                 ],
               ),
@@ -13003,6 +12958,76 @@ class _InventoryState extends State<InventoryScreen> {
           );
         },
       );
+
+  Widget _institutionalInventoryView(List<InventoryItem> items) {
+    final activeItemCount =
+        items.where((item) => item.stockActual > 0.001).length;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final previewWidth = math.max(
+          1.0,
+          math.min(1008.0, constraints.maxWidth - 24),
+        );
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: previewWidth,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFD4D7DC)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x18000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: const SizedBox(
+                    height: 520,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.description_outlined, size: 48),
+                          SizedBox(height: 12),
+                          Text(
+                            'Formato institucional',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          SizedBox(height: 8),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              'La vista previa del documento se genera con los datos actuales al exportar.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Formato de referencia. El boton Reporte Word genera el documento con $activeItemCount materiales actuales y conserva su paginacion.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   Widget _databaseError(String message) => Container(
         width: double.infinity,
@@ -13608,13 +13633,275 @@ class _InventoryState extends State<InventoryScreen> {
   }
 }
 
+class _ExternalMaterialsDialog extends StatefulWidget {
+  final InventoryViewModel vm;
+
+  const _ExternalMaterialsDialog({required this.vm});
+
+  @override
+  State<_ExternalMaterialsDialog> createState() =>
+      _ExternalMaterialsDialogState();
+}
+
+class _ExternalMaterialsDialogState extends State<_ExternalMaterialsDialog> {
+  String? _busyId;
+
+  Future<void> _openForm() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddProductScreen(vm: widget.vm, isExternal: true),
+      ),
+    );
+    if (saved == true && mounted) setState(() {});
+  }
+
+  Future<void> _runAction(
+    ExternalMaterial item,
+    Future<void> Function(ExternalMaterial) action,
+    String successMessage,
+  ) async {
+    if (_busyId != null) return;
+    setState(() => _busyId = item.id);
+    try {
+      await action(item);
+      if (mounted) toast(context, successMessage);
+    } catch (error) {
+      if (mounted) {
+        toast(context, 'No se pudo actualizar el material: $error',
+            isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _confirmDiscard(ExternalMaterial item) async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: surfaceCard,
+        title: Text('Descartar material', style: TextStyle(color: textPrimary)),
+        content: Text(
+          'Se eliminará ${item.material} ${item.color} (${item.grams.toStringAsFixed(1)} g) de la bandeja externa.',
+          style: TextStyle(color: textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Descartar',
+                style: TextStyle(color: semanticDanger)),
+          ),
+        ],
+      ),
+    );
+    if (discard != true) return;
+    await _runAction(
+      item,
+      widget.vm.discardExternalMaterial,
+      'Material descartado.',
+    );
+  }
+
+  Widget _buildItem(ExternalMaterial item) {
+    final isBusy = _busyId == item.id;
+    final isOutside = item.status == ExternalMaterialStatus.keptOutside;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: surfaceElevated,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              colorSwatchCircle(parseHex(item.colorHex), size: 12),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${item.material} ${item.color} · ${item.grams.toStringAsFixed(1)} g de ${item.initialGrams.toStringAsFixed(1)} g',
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                isOutside ? 'FUERA DEL INVENTARIO' : 'PENDIENTE',
+                style: TextStyle(
+                  color: isOutside ? accentPetrol : semanticWarning,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              item.brand,
+              if (item.source?.trim().isNotEmpty == true)
+                'Procedencia: ${item.source!.trim()}',
+              if (item.notes?.trim().isNotEmpty == true) item.notes!.trim(),
+            ].join(' · '),
+            style: TextStyle(color: textSecondary, fontSize: 11),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: isBusy
+                    ? null
+                    : () => _runAction(
+                          item,
+                          widget.vm.addExternalMaterialToInventory,
+                          'Material agregado al inventario.',
+                        ),
+                icon: const Icon(Icons.add_box_outlined, size: 15),
+                label: const Text('Agregar al inventario'),
+              ),
+              if (!isOutside)
+                TextButton.icon(
+                  onPressed: isBusy
+                      ? null
+                      : () => _runAction(
+                            item,
+                            widget.vm.keepExternalMaterialOutside,
+                            'Material conservado fuera del inventario.',
+                          ),
+                  icon: const Icon(Icons.archive_outlined, size: 15),
+                  label: const Text('Conservar fuera'),
+                ),
+              TextButton.icon(
+                onPressed: isBusy ? null : () => _confirmDiscard(item),
+                icon: const Icon(Icons.delete_outline,
+                    size: 15, color: semanticDanger),
+                label: const Text('Descartar',
+                    style: TextStyle(color: semanticDanger)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    return Dialog(
+      backgroundColor: surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: borderSubtle),
+      ),
+      child: SizedBox(
+        width: 760,
+        height: math.min(720.0, screenHeight * 0.88),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.inventory_2_outlined,
+                      color: accentPetrol, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Bandeja de material externo',
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close, color: textSecondary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Registra el material aquí para decidir después si pasa al inventario, se conserva fuera o se descarta.',
+                style: TextStyle(color: textSecondary, fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerRight,
+                child: ElevatedButton.icon(
+                  onPressed: _openForm,
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text('Registrar material externo'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accentPetrol,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ),
+              const Divider(height: 22),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'Materiales registrados (${widget.vm.externalMaterials.length})',
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: widget.vm.externalMaterials.isEmpty
+                    ? Center(
+                        child: Text(
+                          'La bandeja externa está vacía.',
+                          style: TextStyle(color: textMuted, fontSize: 12),
+                        ),
+                      )
+                    : ListView(
+                        children: widget.vm.externalMaterials
+                            .map(_buildItem)
+                            .toList(),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ==========================================
 // 8. AGREGAR / EDITAR CARRETE O MATERIAL
 // ==========================================
 class AddProductScreen extends StatefulWidget {
   final InventoryViewModel vm;
   final InventoryItem? itemToEdit;
-  const AddProductScreen({super.key, required this.vm, this.itemToEdit});
+  final bool isExternal;
+  const AddProductScreen({
+    super.key,
+    required this.vm,
+    this.itemToEdit,
+    this.isExternal = false,
+  });
 
   @override
   State<AddProductScreen> createState() => _AddProductState();
@@ -13723,7 +14010,7 @@ class _AddProductState extends State<AddProductScreen> {
         notesText.text = edit.notes!;
       }
     } else {
-      locationText.text = 'CMI';
+      locationText.text = widget.isExternal ? '' : 'CMI';
       enUso = false;
       if (widget.vm.colorCatalog.isNotEmpty) {
         color = widget.vm.colorCatalog.first.nombre;
@@ -13757,8 +14044,29 @@ class _AddProductState extends State<AddProductScreen> {
 
     return Scaffold(
       appBar: darkAppBar(
-        isEditing ? 'EDITAR CARRETE' : 'AGREGAR CARRETE / MATERIAL',
+        isEditing
+            ? 'EDITAR CARRETE'
+            : widget.isExternal
+                ? 'REGISTRAR MATERIAL EXTERNO'
+                : 'AGREGAR CARRETE / MATERIAL',
         () => goBack(context),
+        actions: widget.isExternal
+            ? [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: TextButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => _ExternalMaterialsDialog(vm: widget.vm),
+                    ),
+                    icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                    label: Text(
+                      'Bandeja (${widget.vm.externalMaterials.length})',
+                    ),
+                  ),
+                ),
+              ]
+            : const [],
       ),
       backgroundColor: bgBase,
       body: ListView(
@@ -13834,35 +14142,56 @@ class _AddProductState extends State<AddProductScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          DropdownButtonFormField<String>(
-                            isExpanded: true,
-                            initialValue:
-                                customMaterial ? '__custom' : material,
-                            dropdownColor: surfaceElevated,
-                            style: TextStyle(color: textPrimary, fontSize: 13),
-                            iconEnabledColor: textSecondary,
-                            items: [
-                              ...widget.vm.materialCatalog.map((m) =>
-                                  DropdownMenuItem(
-                                      value: m.nombre,
-                                      child: Text(m.nombre,
-                                          overflow: TextOverflow.ellipsis))),
-                              const DropdownMenuItem(
-                                  value: '__custom',
-                                  child: Text('+ Otro polímero',
-                                      overflow: TextOverflow.ellipsis)),
-                            ],
-                            onChanged: (val) {
-                              setState(() {
-                                customMaterial = val == '__custom';
-                                if (val != '__custom') {
-                                  material = val!;
-                                }
-                              });
+                          Builder(
+                            builder: (context) {
+                              final hasCurrentMaterial = widget
+                                  .vm.materialCatalog
+                                  .any((item) => item.nombre == material);
+                              final materialValue = customMaterial
+                                  ? '__custom'
+                                  : hasCurrentMaterial
+                                      ? material
+                                      : null;
+                              return DropdownButtonFormField<String>(
+                                isExpanded: true,
+                                initialValue: materialValue,
+                                dropdownColor: surfaceElevated,
+                                style:
+                                    TextStyle(color: textPrimary, fontSize: 13),
+                                iconEnabledColor: textSecondary,
+                                items: [
+                                  if (!hasCurrentMaterial && !customMaterial)
+                                    DropdownMenuItem(
+                                      value: material,
+                                      child: Text(
+                                        material,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ...widget.vm.materialCatalog.map((m) =>
+                                      DropdownMenuItem(
+                                          value: m.nombre,
+                                          child: Text(m.nombre,
+                                              overflow:
+                                                  TextOverflow.ellipsis))),
+                                  const DropdownMenuItem(
+                                      value: '__custom',
+                                      child: Text('+ Otro polímero',
+                                          overflow: TextOverflow.ellipsis)),
+                                ],
+                                onChanged: (val) {
+                                  setState(() {
+                                    customMaterial = val == '__custom';
+                                    if (val != '__custom') {
+                                      material = val!;
+                                    }
+                                  });
+                                },
+                                decoration: fieldDecoration('Tipo de polímero',
+                                    prefix: Icon(Icons.category_outlined,
+                                        size: 16, color: textSecondary)),
+                              );
                             },
-                            decoration: fieldDecoration('Tipo de polímero',
-                                prefix: Icon(Icons.category_outlined,
-                                    size: 16, color: textSecondary)),
                           ),
                           if (customMaterial) ...[
                             const SizedBox(height: 10),
@@ -14211,14 +14540,19 @@ class _AddProductState extends State<AddProductScreen> {
           ),
           // Ubicación y Estado en Taller
           formCard(
-            title: 'Ubicación y Estado en Taller',
-            subtitle:
-                'Ubicación física en laboratorio y si el carrete está sellado o en uso',
+            title: widget.isExternal
+                ? 'Estado y Procedencia del Material'
+                : 'Ubicación y Estado en Taller',
+            subtitle: widget.isExternal
+                ? 'Condición al recibirlo y origen antes de decidir su destino'
+                : 'Ubicación física en laboratorio y si el carrete está sellado o en uso',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Estado del carrete:',
+                  widget.isExternal
+                      ? 'Condición del material recibido:'
+                      : 'Estado del carrete:',
                   style: TextStyle(
                     color: textSecondary,
                     fontSize: 11,
@@ -14278,51 +14612,61 @@ class _AddProductState extends State<AddProductScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  'Ubicación física en laboratorio / taller:',
-                  style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                if (!widget.isExternal) ...[
+                  Text(
+                    'Ubicación física en laboratorio / taller:',
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    'CMI',
-                    'Lab 3D',
-                    'Mesa Impresión',
-                    'Armario A',
-                    'Almacén'
-                  ].map((loc) {
-                    return ActionChip(
-                      label: Text(loc),
-                      labelStyle: TextStyle(
-                        color: textPrimary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      backgroundColor: surfaceElevated,
-                      side: BorderSide(color: borderSubtle),
-                      onPressed: () {
-                        setState(() => locationText.text = loc);
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      'CMI',
+                      'Lab 3D',
+                      'Mesa Impresión',
+                      'Armario A',
+                      'Almacén'
+                    ].map((loc) {
+                      return ActionChip(
+                        label: Text(loc),
+                        labelStyle: TextStyle(
+                          color: textPrimary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        backgroundColor: surfaceElevated,
+                        side: BorderSide(color: borderSubtle),
+                        onPressed: () {
+                          setState(() => locationText.text = loc);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 SizedBox(
                   width: 320,
                   child: TextField(
                     controller: locationText,
                     style: TextStyle(color: textPrimary, fontSize: 13),
                     decoration: fieldDecoration(
-                      'Ubicación (ej: CMI)',
-                      hint: 'Ej: CMI, Estante 2...',
-                      prefix: Icon(Icons.place_outlined,
-                          size: 16, color: textSecondary),
+                      widget.isExternal
+                          ? 'Procedencia externa (opcional)'
+                          : 'Ubicación (ej: CMI)',
+                      hint: widget.isExternal
+                          ? 'Ej: estudiante, docente, empresa...'
+                          : 'Ej: CMI, Estante 2...',
+                      prefix: Icon(
+                          widget.isExternal
+                              ? Icons.person_outline
+                              : Icons.place_outlined,
+                          size: 16,
+                          color: textSecondary),
                     ),
                   ),
                 ),
@@ -14335,7 +14679,9 @@ class _AddProductState extends State<AddProductScreen> {
           techButton(
             isEditing
                 ? 'ACTUALIZAR FICHA DE CARRETE'
-                : 'GUARDAR CARRETE EN INVENTARIO',
+                : widget.isExternal
+                    ? 'GUARDAR MATERIAL EN BANDEJA EXTERNA'
+                    : 'GUARDAR CARRETE EN INVENTARIO',
             _save,
             icon: Icons.save_outlined,
             height: 48,
@@ -14385,6 +14731,40 @@ class _AddProductState extends State<AddProductScreen> {
 
     setState(() => _saving = true);
     try {
+      if (widget.isExternal && widget.itemToEdit == null) {
+        try {
+          await widget.vm.addExternalMaterial(
+            ExternalMaterial(
+              brand: finalBrand,
+              material: finalMaterial,
+              finish: finish,
+              color: finalColor,
+              colorHex: colorHex,
+              initialGrams: initialGrams,
+              grams: currentGrams,
+              tareWeight: tare,
+              price: price,
+              diameter: diameter,
+              tempNozzle: nozzle,
+              tempBed: bed,
+              source: location,
+              notes: notes,
+              enUso: enUso,
+            ),
+          );
+        } catch (error) {
+          if (mounted) {
+            toast(context, 'No se pudo guardar el material externo: $error',
+                isError: true);
+          }
+          return;
+        }
+        if (!mounted) return;
+        toast(context, 'Material externo guardado en la bandeja');
+        Navigator.pop(context, true);
+        return;
+      }
+
       if (widget.itemToEdit != null) {
         final updated = widget.itemToEdit!.copyWith(
           brand: finalBrand,
