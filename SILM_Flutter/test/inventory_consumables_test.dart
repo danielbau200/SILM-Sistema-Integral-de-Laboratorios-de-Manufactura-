@@ -1,0 +1,208 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:silm/controllers.dart';
+import 'package:silm/database.dart';
+import 'package:silm/models.dart';
+import 'package:silm/screens.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Inventory filters consumables and saves them from its template',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final vm = InventoryViewModel(AppDatabase());
+    addTearDown(vm.dispose);
+    await vm.refresh();
+    await vm.addItem(
+      InventoryItem(
+        id: 'template-test-filament',
+        material: 'PLA',
+        color: 'Negro',
+        stockActual: 500,
+        stockInicial: 1000,
+      ),
+    );
+    await vm.addConsumableToInventory(
+      name: 'Boquilla de prueba',
+      quantity: 2,
+      cost: 40,
+      unit: 'piezas',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: InventoryScreen(vm: vm, isPinned: true)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester
+        .tap(find.byKey(const ValueKey('inventory_consumables_filter')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('Boquilla de prueba'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText && widget.text.toPlainText().contains('PLA'),
+      ),
+      findsNothing,
+    );
+    final consumable = vm.inventoryItems.singleWhere(
+      (item) => item.color == 'Boquilla de prueba',
+    );
+    final consumableLogo = find.byKey(
+      ValueKey('inventory_consumable_logo_${consumable.id}'),
+    );
+    expect(consumableLogo, findsOneWidget);
+    final logoImage =
+        find.descendant(of: consumableLogo, matching: find.byType(Image));
+    expect(logoImage, findsOneWidget);
+    expect(tester.getSize(logoImage).height, greaterThan(30));
+    await tester.tap(find.byTooltip('Tabla Técnica'));
+    await tester.pumpAndSettle();
+    expect(consumableLogo, findsOneWidget);
+
+    final newConsumableButton =
+        find.byKey(const ValueKey('new_consumable_button'));
+    final newSpoolButton = find.byKey(const ValueKey('new_spool_button'));
+    expect(newConsumableButton, findsOneWidget);
+    expect(newSpoolButton, findsOneWidget);
+    expect(
+      tester.getTopLeft(newConsumableButton).dy,
+      closeTo(tester.getTopLeft(newSpoolButton).dy, 1),
+    );
+    expect(
+      tester.getBottomRight(newConsumableButton).dx,
+      lessThan(tester.getTopLeft(newSpoolButton).dx),
+    );
+    await tester.tap(newConsumableButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(ConsumableTemplateScreen), findsOneWidget);
+    expect(find.text('PLANTILLA DE CONSUMIBLE'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('consumable_template_name')),
+      'Pegamento para cama',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('consumable_template_quantity')),
+      '3',
+    );
+    expect(
+        find.byKey(const ValueKey('consumable_template_brand')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('consumable_template_cost')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('consumable_template_unit')));
+    await tester.pump();
+    await tester.tap(find.text('frascos').last);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const ValueKey('save_consumable_template')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final savedConsumable = vm.inventoryItems.singleWhere(
+      (item) => item.color == 'Pegamento para cama',
+    );
+    expect(savedConsumable.isConsumable, isTrue);
+    expect(savedConsumable.stockActual, 3);
+    expect(savedConsumable.stockUnit, 'frascos');
+    expect(savedConsumable.brand, 'Genérica');
+    expect(savedConsumable.price, 0);
+
+    await tester.tap(
+      find.byKey(ValueKey('inventory_item_menu_${savedConsumable.id}')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Editar consumible'), findsOneWidget);
+    await tester.tap(find.text('Editar consumible'));
+    await tester.pumpAndSettle();
+    expect(find.text('EDITAR CONSUMIBLE'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('consumable_template_name')),
+      'Pegamento para cama actualizado',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('consumable_template_quantity')),
+      '2',
+    );
+    await tester.tap(find.byKey(const ValueKey('save_consumable_template')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final editedConsumable = vm.inventoryItems.singleWhere(
+      (item) => item.id == savedConsumable.id,
+    );
+    expect(editedConsumable.color, 'Pegamento para cama actualizado');
+    expect(editedConsumable.stockActual, 2);
+    expect(editedConsumable.stockInicial, 3);
+    expect(editedConsumable.stockUnit, 'frascos');
+  });
+
+  testWidgets('Consumable order selector offers a nozzle', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final vm = InventoryViewModel(AppDatabase());
+    addTearDown(vm.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MaterialOrderScreen(
+          inventoryVm: vm,
+          onToggleMenu: () {},
+          onHoverMenu: () {},
+          isPinned: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('consumable_order_logo_image')),
+      findsNothing,
+    );
+    await tester.tap(find.text('Nuevo pedido'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Solo consumibles'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('consumable_order_logo_image')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Filamento'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('consumable_order_logo_image')),
+      findsNothing,
+    );
+    await tester.tap(find.text('Solo consumibles'));
+    await tester.pumpAndSettle();
+
+    final nozzleDropdown = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<String> &&
+          widget.key is ValueKey &&
+          (widget.key! as ValueKey)
+              .value
+              .toString()
+              .startsWith('consumable_dropdown_'),
+    );
+    await tester.ensureVisible(nozzleDropdown.first);
+    await tester.tap(nozzleDropdown.first);
+    await tester.pumpAndSettle();
+    expect(find.text('Boquilla de acero 0.4 mm'), findsOneWidget);
+  });
+}

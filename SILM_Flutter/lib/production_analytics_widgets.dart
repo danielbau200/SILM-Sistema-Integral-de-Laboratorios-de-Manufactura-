@@ -9,12 +9,9 @@ import 'theme.dart';
 class AnalyticsPalette {
   static bool get isDark => isVoxelDarkMode;
 
-  static Color get background =>
-      isDark ? bgBase : const Color(0xFFF7F8FA);
-  static Color get cardBg =>
-      isDark ? surfaceCard : const Color(0xFFFFFFFF);
-  static Color get border =>
-      isDark ? borderSubtle : const Color(0xFFE6E8EE);
+  static Color get background => isDark ? bgBase : const Color(0xFFF7F8FA);
+  static Color get cardBg => isDark ? surfaceCard : const Color(0xFFFFFFFF);
+  static Color get border => isDark ? borderSubtle : const Color(0xFFE6E8EE);
   static Color get textPrimary =>
       isDark ? const Color(0xFFF4F4F5) : const Color(0xFF111827);
   static Color get textSecondary =>
@@ -163,33 +160,33 @@ class AnalisisHeader extends StatelessWidget {
                   ],
                 ],
               ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(child: cicloSelector),
-                const SizedBox(width: 8),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Comparar',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AnalyticsPalette.textSecondary,
-                        fontFamily: 'Inter',
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: cicloSelector),
+                  const SizedBox(width: 8),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Comparar',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AnalyticsPalette.textSecondary,
+                          fontFamily: 'Inter',
+                        ),
                       ),
-                    ),
-                    Switch(
-                      value: compareWithPrevious,
-                      activeThumbColor: AnalyticsPalette.accent,
-                      onChanged: onCompareChanged,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
+                      Switch(
+                        value: compareWithPrevious,
+                        activeThumbColor: AnalyticsPalette.accent,
+                        onChanged: onCompareChanged,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -198,161 +195,161 @@ class AnalisisHeader extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(24, 10, 12, 14),
         color: AnalyticsPalette.background,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (leading != null) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: leading!,
-            ),
-            const SizedBox(width: 12),
-          ],
-          // Título e info de periodo
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Análisis de Producción',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
-                      color: AnalyticsPalette.textPrimary,
-                      fontFamily: 'Inter',
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Laboratorio de Manufactura · $periodLabel · $totalOrders órdenes',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AnalyticsPalette.textSecondary,
-                      fontFamily: 'Inter',
-                    ),
-                  ),
-                ],
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (leading != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: leading!,
               ),
-            ),
-          ),
-
-          const SizedBox(width: 16),
-
-          // Controles de la derecha (Wrap evita overflow en ventanas medianas/pequeñas)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Align(
-                alignment: Alignment.topRight,
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.end,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+              const SizedBox(width: 12),
+            ],
+            // Título e info de periodo
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // 1. Selector segmentado de ciclo
-                    cicloSelector,
-
-                    // 2. Interruptor "Comparar ciclo"
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Comparar ciclo',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: AnalyticsPalette.textPrimary,
-                            fontFamily: 'Inter',
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Transform.scale(
-                          scale: 0.82,
-                          child: Switch(
-                            value: compareWithPrevious,
-                            activeThumbColor: AnalyticsPalette.accent,
-                            activeTrackColor:
-                                AnalyticsPalette.accent.withValues(alpha: 0.35),
-                            inactiveThumbColor: AnalyticsPalette.isDark
-                                ? const Color(0xFFA1A1AA)
-                                : Colors.white,
-                            inactiveTrackColor: AnalyticsPalette.track,
-                            onChanged: onCompareChanged,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // 3. Botón "Buscar ⌘F"
-                    OutlinedButton.icon(
-                      onPressed: onSearch,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        side: BorderSide(
-                            color: AnalyticsPalette.border, width: 1),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        foregroundColor: AnalyticsPalette.textPrimary,
-                      ),
-                      icon: Icon(Icons.search_rounded,
-                          size: 15, color: AnalyticsPalette.textSecondary),
-                      label: const Text(
-                        'Buscar ⌘F',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          fontFamily: 'Inter',
-                        ),
+                    Text(
+                      'Análisis de Producción',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                        color: AnalyticsPalette.textPrimary,
+                        fontFamily: 'Inter',
+                        letterSpacing: -0.3,
                       ),
                     ),
-
-                    // 4. Botón "Exportar"
-                    OutlinedButton(
-                      onPressed: onExport,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        side: BorderSide(
-                            color: AnalyticsPalette.border, width: 1),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        foregroundColor: AnalyticsPalette.textPrimary,
-                      ),
-                      child: const Text(
-                        'Exportar',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          fontFamily: 'Inter',
-                        ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Laboratorio de Manufactura · $periodLabel · $totalOrders órdenes',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AnalyticsPalette.textSecondary,
+                        fontFamily: 'Inter',
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
-          if (SilmWindowControls.isCustomFrameSupported) ...[
-            const SizedBox(width: 12),
-            WindowCaptionButtons(
-              iconColor: AnalyticsPalette.textSecondary,
+
+            const SizedBox(width: 16),
+
+            // Controles de la derecha (Wrap evita overflow en ventanas medianas/pequeñas)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Align(
+                  alignment: Alignment.topRight,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      // 1. Selector segmentado de ciclo
+                      cicloSelector,
+
+                      // 2. Interruptor "Comparar ciclo"
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Comparar ciclo',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AnalyticsPalette.textPrimary,
+                              fontFamily: 'Inter',
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Transform.scale(
+                            scale: 0.82,
+                            child: Switch(
+                              value: compareWithPrevious,
+                              activeThumbColor: AnalyticsPalette.accent,
+                              activeTrackColor: AnalyticsPalette.accent
+                                  .withValues(alpha: 0.35),
+                              inactiveThumbColor: AnalyticsPalette.isDark
+                                  ? const Color(0xFFA1A1AA)
+                                  : Colors.white,
+                              inactiveTrackColor: AnalyticsPalette.track,
+                              onChanged: onCompareChanged,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // 3. Botón "Buscar ⌘F"
+                      OutlinedButton.icon(
+                        onPressed: onSearch,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          side: BorderSide(
+                              color: AnalyticsPalette.border, width: 1),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          foregroundColor: AnalyticsPalette.textPrimary,
+                        ),
+                        icon: Icon(Icons.search_rounded,
+                            size: 15, color: AnalyticsPalette.textSecondary),
+                        label: const Text(
+                          'Buscar ⌘F',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            fontFamily: 'Inter',
+                          ),
+                        ),
+                      ),
+
+                      // 4. Botón "Exportar"
+                      OutlinedButton(
+                        onPressed: onExport,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          side: BorderSide(
+                              color: AnalyticsPalette.border, width: 1),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          foregroundColor: AnalyticsPalette.textPrimary,
+                        ),
+                        child: const Text(
+                          'Exportar',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            fontFamily: 'Inter',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
+            if (SilmWindowControls.isCustomFrameSupported) ...[
+              const SizedBox(width: 12),
+              WindowCaptionButtons(
+                iconColor: AnalyticsPalette.textSecondary,
+              ),
+            ],
           ],
-        ],
-      ),
+        ),
       ),
     );
   }
@@ -460,7 +457,9 @@ class CicloSelector extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: isHistory ? AnalyticsPalette.segmentActiveBg : Colors.transparent,
+                color: isHistory
+                    ? AnalyticsPalette.segmentActiveBg
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(7),
                 boxShadow: isHistory ? AnalyticsPalette.cardShadow : null,
               ),
@@ -506,7 +505,9 @@ class CicloSelector extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? AnalyticsPalette.segmentActiveBg : Colors.transparent,
+          color: isSelected
+              ? AnalyticsPalette.segmentActiveBg
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(7),
           boxShadow: isSelected ? AnalyticsPalette.cardShadow : null,
         ),
@@ -559,7 +560,8 @@ class NavSeccionItem extends StatelessWidget {
           margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected ? AnalyticsPalette.accentLight : Colors.transparent,
+            color:
+                isSelected ? AnalyticsPalette.accentLight : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -586,29 +588,36 @@ class NavSeccionItem extends StatelessWidget {
               const SizedBox(width: 12),
 
               // Etiqueta de la sección
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: AnalyticsPalette.textPrimary,
-                  fontFamily: 'Inter',
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: AnalyticsPalette.textPrimary,
+                    fontFamily: 'Inter',
+                  ),
                 ),
               ),
 
-              const Spacer(),
-
               // Vista previa dinámica
-              Text(
-                previewText,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  color: isSelected
-                      ? AnalyticsPalette.accentDark
-                      : AnalyticsPalette.textSecondary,
-                  fontFamily: 'Inter',
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              Flexible(
+                child: Text(
+                  previewText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    color: isSelected
+                        ? AnalyticsPalette.accentDark
+                        : AnalyticsPalette.textSecondary,
+                    fontFamily: 'Inter',
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
 
@@ -838,7 +847,8 @@ class KpiBloque extends StatelessWidget {
             if (comparisonBadge != null) ...[
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 decoration: BoxDecoration(
                   color: isPositiveComparison
                       ? AnalyticsPalette.greenBg
@@ -1005,114 +1015,134 @@ class DetalleResumen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Encabezado
-        Text(
-          'Resumen del ciclo',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: AnalyticsPalette.textPrimary,
-            fontFamily: 'Inter',
+    return KeyedSubtree(
+      key: const ValueKey('analytics_evolution_card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'CATEGORÍAS DE USO',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
           ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          periodDescription,
-          style: TextStyle(
-            fontSize: 12,
-            color: AnalyticsPalette.textSecondary,
-            fontFamily: 'Inter',
+          const SizedBox(height: 8),
+          const Text(
+            'IMPRESIONES CON MAYOR CONSUMO',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
           ),
-        ),
-
-        if (filterBanner != null) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'MATERIALES Y COLORES',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 12),
-          filterBanner!,
-        ],
-
-        const SizedBox(height: 24),
-
-        // Fila de 3 KPIs separados por líneas verticales finas
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: KpiBloque(
-                label: 'Inversión en insumos',
-                value: '\$${totalInversion.toStringAsFixed(2)}',
-                unit: 'MXN',
-                sublabel: 'Total acumulado',
-                comparisonBadge: comparisonInversionDelta,
-                isPositiveComparison: isComparisonInversionPositive,
-              ),
+          // Encabezado
+          Text(
+            'Resumen del ciclo',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AnalyticsPalette.textPrimary,
+              fontFamily: 'Inter',
             ),
-            _buildDivider(),
-            Expanded(
-              child: KpiBloque(
-                label: 'Material usado',
-                value: totalKg.toStringAsFixed(2),
-                unit: 'kg',
-                sublabel: 'en $totalTandas tandas',
-              ),
-            ),
-            _buildDivider(),
-            Expanded(
-              child: KpiBloque(
-                label: 'Piezas fabricadas',
-                value: '$totalPiezas',
-                unit: 'uds',
-                sublabel: '~${avgPiezasPorTanda.toStringAsFixed(1)} por tanda',
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 28),
-        Divider(color: AnalyticsPalette.border, height: 1),
-        const SizedBox(height: 22),
-
-        // Subtítulo Evolución mensual + píldora pico + selector Material/Piezas
-        Row(
-          children: [
-            Text(
-              'Evolución mensual',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AnalyticsPalette.textPrimary,
-                fontFamily: 'Inter',
-              ),
-            ),
-            const Spacer(),
-            if (peakMonth.isNotEmpty && peakKg > 0) ...[
-              InsigniaEstado.info('Mes pico · $peakMonth · ${peakKg.toStringAsFixed(2)} kg'),
-              const SizedBox(width: 10),
-            ],
-            // Selector Material / Piezas
-            _buildMetricToggle(),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-
-        // Gráfica de curva suave
-        chartWidget,
-
-        const SizedBox(height: 12),
-
-        // Nota instructiva
-        Text(
-          'Haz clic en un mes para filtrar todo el panel. Vuelve a hacer clic para ver el ciclo completo.',
-          style: TextStyle(
-            fontSize: 12,
-            color: AnalyticsPalette.textSecondary,
-            fontFamily: 'Inter',
           ),
-        ),
-      ],
+          const SizedBox(height: 3),
+          Text(
+            periodDescription,
+            style: TextStyle(
+              fontSize: 12,
+              color: AnalyticsPalette.textSecondary,
+              fontFamily: 'Inter',
+            ),
+          ),
+
+          if (filterBanner != null) ...[
+            const SizedBox(height: 12),
+            filterBanner!,
+          ],
+
+          const SizedBox(height: 24),
+
+          // Fila de 3 KPIs separados por líneas verticales finas
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: KpiBloque(
+                  label: 'Inversión en insumos',
+                  value: '\$${totalInversion.toStringAsFixed(2)}',
+                  unit: 'MXN',
+                  sublabel: 'Total acumulado',
+                  comparisonBadge: comparisonInversionDelta,
+                  isPositiveComparison: isComparisonInversionPositive,
+                ),
+              ),
+              _buildDivider(),
+              Expanded(
+                child: KpiBloque(
+                  label: 'MATERIAL CONSUMIDO',
+                  value: totalKg.toStringAsFixed(2),
+                  unit: 'kg',
+                  sublabel: 'en $totalTandas tandas',
+                ),
+              ),
+              _buildDivider(),
+              Expanded(
+                child: KpiBloque(
+                  label: 'PIEZAS FABRICADAS',
+                  value: '$totalPiezas',
+                  unit: 'uds',
+                  sublabel:
+                      '~${avgPiezasPorTanda.toStringAsFixed(1)} por tanda',
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 28),
+          Divider(color: AnalyticsPalette.border, height: 1),
+          const SizedBox(height: 22),
+
+          // Subtítulo Evolución mensual + píldora pico + selector Material/Piezas
+          Row(
+            children: [
+              Text(
+                'Evolución mensual',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AnalyticsPalette.textPrimary,
+                  fontFamily: 'Inter',
+                ),
+              ),
+              const Spacer(),
+              if (peakMonth.isNotEmpty && peakKg > 0) ...[
+                InsigniaEstado.info(
+                    'Mes pico · $peakMonth · ${peakKg.toStringAsFixed(2)} kg'),
+                const SizedBox(width: 10),
+              ],
+              // Selector Material / Piezas
+              _buildMetricToggle(),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // Gráfica de curva suave
+          chartWidget,
+
+          const SizedBox(height: 12),
+
+          // Nota instructiva
+          Text(
+            'Haz clic en un mes para filtrar todo el panel. Vuelve a hacer clic para ver el ciclo completo.',
+            style: TextStyle(
+              fontSize: 12,
+              color: AnalyticsPalette.textSecondary,
+              fontFamily: 'Inter',
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1152,7 +1182,9 @@ class DetalleResumen extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: BoxDecoration(
-          color: isSelected ? AnalyticsPalette.segmentActiveBg : Colors.transparent,
+          color: isSelected
+              ? AnalyticsPalette.segmentActiveBg
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(5),
           boxShadow: isSelected ? AnalyticsPalette.cardShadow : null,
         ),
@@ -1177,13 +1209,14 @@ class DetalleResumen extends StatelessWidget {
 // ============================================================================
 
 class DetalleProyectos extends StatelessWidget {
-  final List<({
-    String name,
-    int pieces,
-    int tandas,
-    double grams,
-    double percentage,
-  })> projects;
+  final List<
+      ({
+        String name,
+        int pieces,
+        int tandas,
+        double grams,
+        double percentage,
+      })> projects;
   final ValueChanged<String> onSelectProject;
 
   const DetalleProyectos({
@@ -1252,7 +1285,8 @@ class DetalleProyectos extends StatelessWidget {
                 onTap: () => onSelectProject(proj.name),
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
                   child: Row(
                     children: [
                       // Número (01, 02...)
@@ -1383,13 +1417,14 @@ class DetalleProyectos extends StatelessWidget {
 
 class DetalleImpresoras extends StatelessWidget {
   final int activePrintersCount;
-  final List<({
-    String name,
-    double grams,
-    int tandas,
-    int pieces,
-    double percentage,
-  })> printers;
+  final List<
+      ({
+        String name,
+        double grams,
+        int tandas,
+        int pieces,
+        double percentage,
+      })> printers;
   final bool showAll;
   final VoidCallback onToggleShowAll;
 
@@ -1468,7 +1503,8 @@ class DetalleImpresoras extends StatelessWidget {
               final weightStr = p.grams >= 1000
                   ? '${(p.grams / 1000).toStringAsFixed(2)} kg'
                   : '${p.grams.toStringAsFixed(0)} g';
-              final pctStr = '${(p.percentage * 100).toStringAsFixed(0)}% del laboratorio';
+              final pctStr =
+                  '${(p.percentage * 100).toStringAsFixed(0)}% del laboratorio';
 
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1578,12 +1614,13 @@ class DetalleAlmacen extends StatelessWidget {
   final double estimatedAutonomyWeeks;
   final double availableKg;
   final int activeSpoolsCount;
-  final List<({
-    String name,
-    Color color,
-    double remainingGrams,
-    double percentage,
-  })> spools;
+  final List<
+      ({
+        String name,
+        Color color,
+        double remainingGrams,
+        double percentage,
+      })> spools;
   final bool showAll;
   final VoidCallback onToggleShowAll;
 
@@ -2013,7 +2050,6 @@ class DetalleComunidad extends StatelessWidget {
   }
 }
 
-
 // ============================================================================
 // WIDGET 13: DETALLE EVOLUCIÓN (DetalleEvolucion)
 // ============================================================================
@@ -2132,7 +2168,9 @@ class DetalleEvolucion extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: BoxDecoration(
-          color: isSelected ? AnalyticsPalette.segmentActiveBg : Colors.transparent,
+          color: isSelected
+              ? AnalyticsPalette.segmentActiveBg
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(5),
           boxShadow: isSelected ? AnalyticsPalette.cardShadow : null,
         ),
@@ -2159,7 +2197,8 @@ class DetalleEvolucion extends StatelessWidget {
 class DetalleComposicion extends StatelessWidget {
   final int tabIndex; // 0 = Material, 1 = Categoría, 2 = Color
   final ValueChanged<int> onTabChanged;
-  final List<({String label, double grams, Color color, double percentage})> slices;
+  final List<({String label, double grams, Color color, double percentage})>
+      slices;
   final double totalGrams;
   final String dominantLabel;
   final double dominantPercentage;
@@ -2181,6 +2220,16 @@ class DetalleComposicion extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const Text(
+          'CATEGORÍAS DE USO',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'MATERIALES Y COLORES',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 12),
         // Encabezado
         Row(
           children: [
@@ -2291,7 +2340,8 @@ class DetalleComposicion extends StatelessWidget {
                     final gStr = sl.grams >= 1000
                         ? '${(sl.grams / 1000).toStringAsFixed(2)} kg'
                         : '${sl.grams.toStringAsFixed(0)} g';
-                    final slPctStr = '${(sl.percentage * 100).toStringAsFixed(0)}%';
+                    final slPctStr =
+                        '${(sl.percentage * 100).toStringAsFixed(0)}%';
 
                     return Row(
                       children: [
@@ -2341,7 +2391,9 @@ class DetalleComposicion extends StatelessWidget {
                               fontSize: 13,
                               color: AnalyticsPalette.textPrimary,
                               fontFamily: 'Inter',
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
                             ),
                           ),
                         ),
@@ -2356,7 +2408,9 @@ class DetalleComposicion extends StatelessWidget {
                               fontSize: 13,
                               color: AnalyticsPalette.textSecondary,
                               fontFamily: 'Inter',
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
                             ),
                           ),
                         ),
@@ -2399,7 +2453,9 @@ class DetalleComposicion extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         decoration: BoxDecoration(
-          color: isSelected ? AnalyticsPalette.segmentActiveBg : Colors.transparent,
+          color: isSelected
+              ? AnalyticsPalette.segmentActiveBg
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(5),
           boxShadow: isSelected ? AnalyticsPalette.cardShadow : null,
         ),
@@ -2420,7 +2476,8 @@ class DetalleComposicion extends StatelessWidget {
 }
 
 class _SimpleDonutPainter extends CustomPainter {
-  final List<({String label, double grams, Color color, double percentage})> slices;
+  final List<({String label, double grams, Color color, double percentage})>
+      slices;
   final double totalGrams;
 
   _SimpleDonutPainter({required this.slices, required this.totalGrams});
@@ -2441,7 +2498,8 @@ class _SimpleDonutPainter extends CustomPainter {
     if (totalGrams <= 0 || slices.isEmpty) return;
 
     var startAngle = -math.pi / 2;
-    final rect = Rect.fromCircle(center: center, radius: radius - strokeWidth / 2);
+    final rect =
+        Rect.fromCircle(center: center, radius: radius - strokeWidth / 2);
 
     for (final slice in slices) {
       final sweepAngle = (slice.grams / totalGrams) * 2 * math.pi;

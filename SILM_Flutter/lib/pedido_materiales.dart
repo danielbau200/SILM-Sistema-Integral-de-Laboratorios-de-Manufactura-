@@ -31,7 +31,10 @@ String _joinUrgencyDescription(String type, String details) =>
 
 class PedidoMaterialesWidget extends StatefulWidget {
   final bool embedded;
+  final bool loadTemporaryDemoOrders;
   final VoidCallback? onOrdersChanged;
+  final Future<void> Function(List<Map<String, dynamic>> consumables)?
+      onReceiveConsumables;
   final VoidCallback? onToggleMenu;
   final VoidCallback? onHoverMenu;
   final bool isPinned;
@@ -39,7 +42,9 @@ class PedidoMaterialesWidget extends StatefulWidget {
   const PedidoMaterialesWidget({
     super.key,
     this.embedded = false,
+    this.loadTemporaryDemoOrders = false,
     this.onOrdersChanged,
+    this.onReceiveConsumables,
     this.onToggleMenu,
     this.onHoverMenu,
     this.isPinned = false,
@@ -84,7 +89,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
 
   final List<String> _materials = List<String>.from(_defaultMaterials);
   final List<String> _colors = List<String>.from(_defaultColors);
-  final List<String> _consumables = [];
+  final List<String> _consumables = ['Boquilla de acero 0.4 mm'];
   final List<_MaterialOrder> _orders = [];
   final ScrollController _ordersTableScrollController = ScrollController();
 
@@ -166,6 +171,10 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
       final shouldResetConsumables =
           !(preferences.getBool(_consumablesResetKey) ?? false);
       Map<String, dynamic>? decoded;
+      var loadedMaterials = <String>[];
+      var loadedColors = <String>[];
+      var loadedConsumables = <String>[];
+      var loadedOrders = <_MaterialOrder>[];
       if (saved != null) {
         final savedData = jsonDecode(saved);
         if (savedData is! Map<String, dynamic>) {
@@ -191,21 +200,27 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
           }
         }
 
-        final loadedMaterials = _readStringList(decoded['materials']);
-        final loadedColors = _readStringList(decoded['colors']);
-        final loadedConsumables = _readStringList(decoded['consumables']);
-        final loadedOrders = _readOrders(decoded['orders']);
-
-        if (!mounted) return;
-        setState(() {
-          _mergeUnique(_materials, loadedMaterials);
-          _mergeUnique(_colors, loadedColors);
-          _mergeUnique(_consumables, loadedConsumables);
-          _orders
-            ..clear()
-            ..addAll(loadedOrders);
-        });
+        loadedMaterials = _readStringList(decoded['materials']);
+        loadedColors = _readStringList(decoded['colors']);
+        loadedConsumables = _readStringList(decoded['consumables']);
+        loadedOrders = _readOrders(decoded['orders']);
       }
+      if (!mounted) return;
+      setState(() {
+        _mergeUnique(_materials, loadedMaterials);
+        _mergeUnique(_colors, loadedColors);
+        _mergeUnique(_consumables, loadedConsumables);
+        _orders
+          ..clear()
+          ..addAll(loadedOrders.where(
+            (order) =>
+                !order.id.startsWith('demo-order-') &&
+                !order.effectiveBatchId.startsWith('demo-order-'),
+          ))
+          ..addAll(
+            widget.loadTemporaryDemoOrders ? _temporaryDemoOrders() : const [],
+          );
+      });
       if (shouldResetConsumables) {
         if (decoded != null) {
           final savedSuccessfully = await preferences.setString(
@@ -236,6 +251,140 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         _notifyOrdersChanged();
       }
     }
+  }
+
+  List<_MaterialOrder> _temporaryDemoOrders() {
+    final now = DateTime.now();
+    const batchId = 'demo-order-batch-filament';
+    const consumableBatchId = 'demo-order-batch-consumables';
+    const nozzleRequest = _ConsumableRequest(
+      name: 'Boquilla de acero 0.4 mm',
+      quantity: '2 piezas',
+      link: 'https://www.amazon.com/',
+      urgency: 'Amarillo',
+      urgencyType: 'Reposición preventiva',
+      urgencyDetails: 'DEMO: boquillas de repuesto para impresiones normales.',
+      cost: 180,
+    );
+    const glueRequest = _ConsumableRequest(
+      name: 'Pegamento para cama',
+      quantity: '3 frascos',
+      link: 'https://3dlac.com/',
+      urgency: 'Verde',
+      urgencyType: 'Compra programada',
+      urgencyDetails: 'DEMO: adhesivo para mantener la adherencia.',
+      cost: 270,
+    );
+    const bladeRequest = _ConsumableRequest(
+      name: 'Cuchilla de despegue',
+      quantity: '5 piezas',
+      link: 'https://www.amazon.com/',
+      urgency: 'Rojo',
+      urgencyType: 'Reposición urgente',
+      urgencyDetails: 'DEMO: herramientas para retirar piezas sin dañarlas.',
+      cost: 95,
+    );
+    return [
+      _MaterialOrder(
+        id: 'demo-order-pla',
+        batchId: batchId,
+        createdAt: now.subtract(const Duration(days: 1)),
+        link: 'https://www.esun3d.com/',
+        material: 'PLA',
+        color: 'Blanco',
+        urgency: 'Amarillo',
+        urgencyType: 'Reposición preventiva',
+        urgencyDetails: 'DEMO: material de uso frecuente, queda poco stock.',
+        consumables: const [],
+        consumableRequests: const [],
+        spoolGrams: 1000,
+        usedGrams: null,
+        cost: 320,
+      ),
+      _MaterialOrder(
+        id: 'demo-order-petg',
+        batchId: batchId,
+        createdAt: now.subtract(const Duration(days: 2)),
+        link: 'https://polymaker.com/',
+        material: 'PETG',
+        color: 'Azul',
+        urgency: 'Verde',
+        urgencyType: 'Compra programada',
+        urgencyDetails: 'DEMO: reposición para prototipos resistentes.',
+        consumables: const [],
+        consumableRequests: const [],
+        spoolGrams: 1000,
+        usedGrams: null,
+        cost: 420,
+      ),
+      _MaterialOrder(
+        id: 'demo-order-tpu',
+        batchId: batchId,
+        createdAt: now.subtract(const Duration(days: 3)),
+        link: 'https://www.sunlu.com/',
+        material: 'TPU (flexible)',
+        color: 'Rojo',
+        urgency: 'Rojo',
+        urgencyType: 'Reposición urgente',
+        urgencyDetails: 'DEMO: filamento flexible para piezas de práctica.',
+        consumables: const [],
+        consumableRequests: const [],
+        spoolGrams: 500,
+        usedGrams: null,
+        cost: 390,
+      ),
+      _MaterialOrder(
+        id: 'demo-order-nozzle',
+        batchId: consumableBatchId,
+        createdAt: now.subtract(const Duration(hours: 8)),
+        link: nozzleRequest.link ?? '',
+        material: '',
+        color: '',
+        urgency: nozzleRequest.urgency,
+        urgencyType: nozzleRequest.urgencyType,
+        urgencyDetails: nozzleRequest.urgencyDetails,
+        consumables: [nozzleRequest.name],
+        consumableRequests: [nozzleRequest],
+        spoolGrams: null,
+        usedGrams: null,
+        cost: 0,
+        isConsumableOnly: true,
+      ),
+      _MaterialOrder(
+        id: 'demo-order-glue',
+        batchId: consumableBatchId,
+        createdAt: now.subtract(const Duration(hours: 6)),
+        link: glueRequest.link ?? '',
+        material: '',
+        color: '',
+        urgency: glueRequest.urgency,
+        urgencyType: glueRequest.urgencyType,
+        urgencyDetails: glueRequest.urgencyDetails,
+        consumables: [glueRequest.name],
+        consumableRequests: [glueRequest],
+        spoolGrams: null,
+        usedGrams: null,
+        cost: 0,
+        isConsumableOnly: true,
+      ),
+      _MaterialOrder(
+        id: 'demo-order-blade',
+        batchId: consumableBatchId,
+        createdAt: now.subtract(const Duration(hours: 4)),
+        link: bladeRequest.link ?? '',
+        material: '',
+        color: '',
+        urgency: bladeRequest.urgency,
+        urgencyType: bladeRequest.urgencyType,
+        urgencyDetails: bladeRequest.urgencyDetails,
+        consumables: [bladeRequest.name],
+        consumableRequests: [bladeRequest],
+        spoolGrams: null,
+        usedGrams: null,
+        cost: 0,
+        isConsumableOnly: true,
+      ),
+    ];
   }
 
   Future<void> _saveData() async {
@@ -621,6 +770,56 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
     _notifyOrdersChanged();
   }
 
+  Future<void> _receiveConsumablesBatch(String batchId) async {
+    final consumables = <Map<String, dynamic>>[];
+    for (final order
+        in _orders.where((item) => item.effectiveBatchId == batchId)) {
+      for (final request in order.consumableRequests) {
+        final quantityText = request.quantity.trim();
+        final match =
+            RegExp(r'([0-9]+(?:[\.,][0-9]+)?)').firstMatch(quantityText);
+        final quantity = match == null
+            ? 1.0
+            : (double.tryParse(match.group(1)!.replaceAll(',', '.')) ?? 1.0);
+        final unit = match == null
+            ? 'piezas'
+            : quantityText
+                .substring(match.end)
+                .trim()
+                .replaceAll(RegExp(r'^[,.;:\- ]+'), '');
+        consumables.add({
+          'name': request.name,
+          'quantity': quantity > 0 ? quantity : 1.0,
+          'unit': unit.isEmpty ? 'piezas' : unit,
+          'cost': request.cost,
+          'link': request.link,
+          'notes':
+              'Pedido recibido · ${request.urgencyType}: ${request.urgencyDetails}',
+        });
+      }
+    }
+
+    if (consumables.isEmpty) {
+      _showMessage(
+        'Este lote no contiene consumibles para agregar al inventario.',
+        isError: true,
+      );
+      return;
+    }
+    if (widget.onReceiveConsumables == null) {
+      _showMessage(
+        'El inventario no está disponible para registrar estos consumibles.',
+        isError: true,
+      );
+      return;
+    }
+
+    await widget.onReceiveConsumables!(consumables);
+    _showMessage(
+      '${consumables.length} consumible${consumables.length == 1 ? '' : 's'} agregado${consumables.length == 1 ? '' : 's'} al inventario.',
+    );
+  }
+
   Future<void> _editConsumable(
     _MaterialOrder order,
     int consumableIndex,
@@ -867,7 +1066,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                     letterSpacing: -0.1,
                   ),
                 ),
@@ -884,7 +1085,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     dialogContext,
                     hintText: hint,
                     suffixIcon: suffix,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 11),
                   ).copyWith(
                     prefixIcon: prefixIcon,
                   ),
@@ -910,7 +1112,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
                 const SizedBox(height: 5),
@@ -918,10 +1122,14 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   key: key,
                   padding: const EdgeInsets.all(3.5),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF141820) : const Color(0xFFF1F5F9),
+                    color: isDark
+                        ? const Color(0xFF141820)
+                        : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: Row(
@@ -944,19 +1152,23 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                             padding: const EdgeInsets.symmetric(vertical: 6.5),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? (isDark ? optColor.withValues(alpha: 0.18) : Colors.white)
+                                  ? (isDark
+                                      ? optColor.withValues(alpha: 0.18)
+                                      : Colors.white)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(7),
                               border: isSelected
                                   ? Border.all(
-                                      color: optColor.withValues(alpha: isDark ? 0.45 : 0.40),
+                                      color: optColor.withValues(
+                                          alpha: isDark ? 0.45 : 0.40),
                                       width: 1,
                                     )
                                   : null,
                               boxShadow: isSelected && !isDark
                                   ? [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.04),
+                                        color: Colors.black
+                                            .withValues(alpha: 0.04),
                                         blurRadius: 4,
                                         offset: const Offset(0, 1),
                                       ),
@@ -975,7 +1187,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                     boxShadow: isSelected
                                         ? [
                                             BoxShadow(
-                                              color: optColor.withValues(alpha: 0.45),
+                                              color: optColor.withValues(
+                                                  alpha: 0.45),
                                               blurRadius: 4,
                                               spreadRadius: 0.5,
                                             ),
@@ -988,10 +1201,16 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                   '$opt ($labelText)',
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     fontSize: 11,
-                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
                                     color: isSelected
-                                        ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                                        : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                        ? (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A))
+                                        : (isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B)),
                                   ),
                                 ),
                               ],
@@ -1006,7 +1225,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
             );
           }
 
-          Widget sectionHeader(String title, IconData icon, {Widget? trailing}) {
+          Widget sectionHeader(String title, IconData icon,
+              {Widget? trailing}) {
             final isDark = theme.brightness == Brightness.dark;
             return Row(
               children: [
@@ -1014,7 +1234,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   width: 24,
                   height: 24,
                   decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: isDark ? 0.16 : 0.09),
+                    color:
+                        colors.primary.withValues(alpha: isDark ? 0.16 : 0.09),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Icon(icon, size: 13, color: colors.primary),
@@ -1043,7 +1264,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
                 side: BorderSide(
-                  color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : const Color(0xFFE2E8F0),
                 ),
               ),
               titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 14),
@@ -1055,10 +1278,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: isDark ? 0.18 : 0.10),
+                      color: colors.primary
+                          .withValues(alpha: isDark ? 0.18 : 0.10),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.edit_note_rounded, size: 18, color: colors.primary),
+                    child: Icon(Icons.edit_note_rounded,
+                        size: 18, color: colors.primary),
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -1075,7 +1300,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     tooltip: 'Cerrar',
                     visualDensity: VisualDensity.compact,
                     style: IconButton.styleFrom(
-                      foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      foregroundColor: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -1092,10 +1319,14 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF161A22) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF161A22)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.06)
+                                : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: input(
@@ -1107,7 +1338,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                           prefixIcon: Icon(
                             Icons.link_rounded,
                             size: 16,
-                            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8),
                           ),
                         ),
                       ),
@@ -1123,10 +1356,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                             () => filamentDrafts.add(_OrderEditDraft.empty()),
                           ),
                           icon: const Icon(Icons.add_rounded, size: 15),
-                          label: const Text('Agregar filamento', style: TextStyle(fontSize: 12)),
+                          label: const Text('Agregar filamento',
+                              style: TextStyle(fontSize: 12)),
                           style: TextButton.styleFrom(
                             visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
                           ),
                         ),
                       ),
@@ -1142,10 +1377,14 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF161A22) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF161A22)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0),
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.06)
+                                  : const Color(0xFFE2E8F0),
                             ),
                           ),
                           child: Column(
@@ -1158,7 +1397,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                     children: [
                                       Text(
                                         'Filamento ${index + 1}',
-                                        style: theme.textTheme.labelMedium?.copyWith(
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
                                           fontWeight: FontWeight.w700,
                                           color: colors.primary,
                                         ),
@@ -1166,25 +1406,34 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                       const Spacer(),
                                       if (index > 0)
                                         IconButton(
-                                          key: ValueKey('edit_remove_filament_$index'),
+                                          key: ValueKey(
+                                              'edit_remove_filament_$index'),
                                           tooltip: 'Quitar filamento',
                                           onPressed: () => setDialogState(() {
-                                            filamentDrafts.removeAt(index).dispose();
+                                            filamentDrafts
+                                                .removeAt(index)
+                                                .dispose();
                                           }),
-                                          icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                                          icon: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              size: 16),
                                           color: colors.error,
                                           visualDensity: VisualDensity.compact,
                                           padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                                          constraints:
+                                              const BoxConstraints.tightFor(
+                                                  width: 28, height: 28),
                                         ),
                                     ],
                                   ),
                                 ),
                               LayoutBuilder(
                                 builder: (context, constraints) {
-                                  final colWidth = (constraints.maxWidth - 20) / 3;
+                                  final colWidth =
+                                      (constraints.maxWidth - 20) / 3;
                                   return Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       SizedBox(
                                         width: colWidth,
@@ -1231,17 +1480,21 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                               LayoutBuilder(
                                 builder: (context, constraints) {
                                   const costWidth = 130.0;
-                                  final detailWidth = constraints.maxWidth - costWidth - 10;
+                                  final detailWidth =
+                                      constraints.maxWidth - costWidth - 10;
                                   return Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       SizedBox(
                                         width: detailWidth,
                                         child: input(
                                           'Motivo / Justificación de Urgencia',
                                           filament.urgencyDetailsController,
-                                          hint: 'Ej. Material agotado para prácticas',
-                                          key: fieldKey('edit_order_urgency_details'),
+                                          hint:
+                                              'Ej. Material agotado para prácticas',
+                                          key: fieldKey(
+                                              'edit_order_urgency_details'),
                                         ),
                                       ),
                                       const SizedBox(width: 10),
@@ -1251,7 +1504,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                           'Precio (\$)',
                                           filament.costController,
                                           hint: '0.00',
-                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                          keyboardType: const TextInputType
+                                              .numberWithOptions(decimal: true),
                                           key: fieldKey('edit_order_cost'),
                                         ),
                                       ),
@@ -1273,13 +1527,16 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                         trailing: TextButton.icon(
                           key: const ValueKey('edit_add_consumable'),
                           onPressed: () => setDialogState(
-                            () => draft.consumableDrafts.add(_ConsumableEditDraft()),
+                            () => draft.consumableDrafts
+                                .add(_ConsumableEditDraft()),
                           ),
                           icon: const Icon(Icons.add_rounded, size: 15),
-                          label: const Text('Agregar consumible', style: TextStyle(fontSize: 12)),
+                          label: const Text('Agregar consumible',
+                              style: TextStyle(fontSize: 12)),
                           style: TextButton.styleFrom(
                             visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
                           ),
                         ),
                       ),
@@ -1287,12 +1544,17 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
 
                       if (draft.consumableDrafts.isEmpty)
                         Container(
-                          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 18, horizontal: 16),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF161A22).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF161A22).withValues(alpha: 0.5)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFE2E8F0),
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.04)
+                                  : const Color(0xFFE2E8F0),
                               style: BorderStyle.solid,
                             ),
                           ),
@@ -1300,7 +1562,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                             child: Text(
                               'Sin consumibles adicionales en este pedido.',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF94A3B8),
                               ),
                             ),
                           ),
@@ -1314,36 +1578,50 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                             margin: const EdgeInsets.only(bottom: 12),
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF161A22) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF161A22)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0),
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.06)
+                                    : const Color(0xFFE2E8F0),
                               ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Row(
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
                                       'Consumible ${index + 1}',
-                                      style: theme.textTheme.labelMedium?.copyWith(
+                                      style:
+                                          theme.textTheme.labelMedium?.copyWith(
                                         fontWeight: FontWeight.w700,
                                         color: colors.primary,
                                       ),
                                     ),
                                     const Spacer(),
                                     IconButton(
-                                      key: ValueKey('edit_remove_consumable_$index'),
+                                      key: ValueKey(
+                                          'edit_remove_consumable_$index'),
                                       tooltip: 'Quitar consumible',
                                       onPressed: () => setDialogState(() {
-                                        draft.consumableDrafts.removeAt(index).dispose();
+                                        draft.consumableDrafts
+                                            .removeAt(index)
+                                            .dispose();
                                       }),
-                                      icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                                      icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 16),
                                       color: colors.error,
                                       visualDensity: VisualDensity.compact,
                                       padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                              width: 28, height: 28),
                                     ),
                                   ],
                                 ),
@@ -1351,17 +1629,21 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                 LayoutBuilder(
                                   builder: (context, constraints) {
                                     const qtyWidth = 130.0;
-                                    final nameWidth = constraints.maxWidth - qtyWidth - 10;
+                                    final nameWidth =
+                                        constraints.maxWidth - qtyWidth - 10;
                                     return Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         SizedBox(
                                           width: nameWidth,
                                           child: input(
                                             'Nombre del consumible',
                                             consumable.nameController,
-                                            hint: 'Ej. Boquilla 0.4 mm, alcohol...',
-                                            key: ValueKey('edit_consumable_name_$index'),
+                                            hint:
+                                                'Ej. Boquilla 0.4 mm, alcohol...',
+                                            key: ValueKey(
+                                                'edit_consumable_name_$index'),
                                           ),
                                         ),
                                         const SizedBox(width: 10),
@@ -1371,7 +1653,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                             'Cantidad',
                                             consumable.quantityController,
                                             hint: 'Ej. 2 pzas',
-                                            key: ValueKey('edit_consumable_quantity_$index'),
+                                            key: ValueKey(
+                                                'edit_consumable_quantity_$index'),
                                           ),
                                         ),
                                       ],
@@ -1388,12 +1671,15 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                   prefixIcon: Icon(
                                     Icons.link_rounded,
                                     size: 15,
-                                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                    color: isDark
+                                        ? const Color(0xFF64748B)
+                                        : const Color(0xFF94A3B8),
                                   ),
                                 ),
                                 const SizedBox(height: 10),
                                 urgencySelector(
-                                  key: ValueKey('edit_consumable_urgency_$index'),
+                                  key: ValueKey(
+                                      'edit_consumable_urgency_$index'),
                                   selectedUrgency: consumable.urgency,
                                   onChanged: (value) => setDialogState(() {
                                     consumable.urgency = value;
@@ -1403,17 +1689,21 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                 LayoutBuilder(
                                   builder: (context, constraints) {
                                     const costWidth = 130.0;
-                                    final detailWidth = constraints.maxWidth - costWidth - 10;
+                                    final detailWidth =
+                                        constraints.maxWidth - costWidth - 10;
                                     return Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         SizedBox(
                                           width: detailWidth,
                                           child: input(
                                             'Motivo / Justificación de Urgencia',
                                             consumable.urgencyDetailsController,
-                                            hint: 'Ej. Mantenimiento preventivo',
-                                            key: ValueKey('edit_consumable_details_$index'),
+                                            hint:
+                                                'Ej. Mantenimiento preventivo',
+                                            key: ValueKey(
+                                                'edit_consumable_details_$index'),
                                           ),
                                         ),
                                         const SizedBox(width: 10),
@@ -1423,8 +1713,11 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                             'Precio (\$)',
                                             consumable.costController,
                                             hint: '0.00',
-                                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                            key: ValueKey('edit_consumable_cost_$index'),
+                                            keyboardType: const TextInputType
+                                                .numberWithOptions(
+                                                decimal: true),
+                                            key: ValueKey(
+                                                'edit_consumable_cost_$index'),
                                           ),
                                         ),
                                       ],
@@ -1439,21 +1732,27 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                       if (validationError != null) ...[
                         const SizedBox(height: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: colors.error.withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: colors.error.withValues(alpha: 0.3)),
+                            border: Border.all(
+                                color: colors.error.withValues(alpha: 0.3)),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.info_outline_rounded, size: 16, color: colors.error),
+                              Icon(Icons.info_outline_rounded,
+                                  size: 16, color: colors.error),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   validationError!,
                                   key: const ValueKey('edit_order_error'),
-                                  style: TextStyle(color: colors.error, fontSize: 12, fontWeight: FontWeight.w500),
+                                  style: TextStyle(
+                                      color: colors.error,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500),
                                 ),
                               ),
                             ],
@@ -1665,6 +1964,10 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
 
   Future<void> _selectFilamentColor(_OrderDraft draft, String? value) async {
     if (value == null) return;
+    if (value == _otro) {
+      setState(() => draft.selectedColor = _otro);
+      return;
+    }
     final colorDraft = draft.manualColorController.text.trim();
     final isNewDraft = colorDraft.isNotEmpty &&
         value.toLowerCase() == colorDraft.toLowerCase() &&
@@ -1753,8 +2056,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     SizedBox(
                       height: 38,
                       child: ElevatedButton.icon(
-                        onPressed: () =>
-                            setState(() => _expanded = !_expanded),
+                        onPressed: () => setState(() => _expanded = !_expanded),
                         icon: Icon(
                           _expanded ? Icons.close_rounded : Icons.add_rounded,
                           size: 18,
@@ -2010,6 +2312,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(
                 width: 36,
@@ -2451,7 +2754,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                       child: _formSectionTitle(
                         context,
                         'Consumibles',
-                        icon: Icons.construction_outlined,
+                        icon: _consumablesOnly
+                            ? null
+                            : Icons.construction_outlined,
+                        leading: _consumablesOnly
+                            ? _buildConsumablesLogo(context)
+                            : null,
                       ),
                     ),
                     if (_consumablesOnly)
@@ -2791,6 +3099,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
     BuildContext context,
     String title, {
     IconData? icon,
+    Widget? leading,
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -2798,7 +3107,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          if (icon != null) ...[
+          if (icon != null || leading != null) ...[
             Container(
               width: 24,
               height: 24,
@@ -2808,11 +3117,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                 ),
                 borderRadius: BorderRadius.circular(7),
               ),
-              child: Icon(
-                icon,
-                size: 13,
-                color: theme.colorScheme.primary,
-              ),
+              child: leading ??
+                  Icon(
+                    icon ?? Icons.circle_outlined,
+                    size: 13,
+                    color: theme.colorScheme.primary,
+                  ),
             ),
             const SizedBox(width: 8),
           ],
@@ -2827,6 +3137,48 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildConsumablesLogo(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final logo = Image.asset(
+      'assets/consumable_nozzle_logo.png',
+      width: 21,
+      height: 21,
+      fit: BoxFit.contain,
+      key: const ValueKey('consumable_order_logo_image'),
+    );
+
+    return Center(
+      child: isDark
+          ? ColorFiltered(
+              colorFilter: const ColorFilter.matrix([
+                -1,
+                0,
+                0,
+                0,
+                255,
+                0,
+                -1,
+                0,
+                0,
+                255,
+                0,
+                0,
+                -1,
+                0,
+                255,
+                0,
+                0,
+                0,
+                1,
+                0,
+              ]),
+              child: logo,
+            )
+          : logo,
     );
   }
 
@@ -3018,7 +3370,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
           key: ValueKey('filament_color_${draft.id}_$safeValue'),
           initialValue: safeValue,
           isExpanded: true,
-          menuMaxHeight: 360,
+          menuMaxHeight: 720,
           hint: const Text('Elegir color'),
           items: options.map((option) {
             if (option == _otro) {
@@ -3365,7 +3717,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
       _selectedBatchId = allBatchIds.isNotEmpty ? allBatchIds.first : null;
     }
 
-    final selectedGroupOrders = _selectedBatchId != null ? (groupsMap[_selectedBatchId] ?? <_MaterialOrder>[]) : <_MaterialOrder>[];
+    final selectedGroupOrders = _selectedBatchId != null
+        ? (groupsMap[_selectedBatchId] ?? <_MaterialOrder>[])
+        : <_MaterialOrder>[];
 
     var totalTableItems = 0;
     for (final order in _orders) {
@@ -3379,13 +3733,37 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         color: isDark ? const Color(0xFF161A22) : const Color(0xFFF5F6F8),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE3E6EC),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : const Color(0xFFE3E6EC),
           width: 1,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 1500 || _orders.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return DataTable(
+                columns: const [
+                  DataColumn(label: Text('Fecha')),
+                  DataColumn(label: Text('Proyecto')),
+                  DataColumn(label: Text('Material')),
+                  DataColumn(label: Text('Cantidad')),
+                  DataColumn(label: Text('Urgencia')),
+                  DataColumn(label: Text('Enlace')),
+                  DataColumn(label: Text('Costo')),
+                  DataColumn(label: Text('Estado')),
+                  DataColumn(label: Text('Factura')),
+                  DataColumn(label: Text('Acciones de Vista')),
+                ],
+                rows: const [],
+              );
+            },
+          ),
           // Encabezado de la tarjeta
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
@@ -3395,7 +3773,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   width: 26,
                   height: 26,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.20 : 0.10),
+                    color: const Color(0xFF2563EB)
+                        .withValues(alpha: isDark ? 0.20 : 0.10),
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: const Icon(
@@ -3412,12 +3791,46 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     letterSpacing: -0.2,
                   ),
                 ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Fecha',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Alertas',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Cantidad',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Precio',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 if (_orders.isNotEmpty) ...[
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.1),
+                      color: const Color(0xFF2563EB)
+                          .withValues(alpha: isDark ? 0.2 : 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
@@ -3436,7 +3849,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
           Divider(
             height: 1,
             thickness: 1,
-            color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE3E6EC),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : const Color(0xFFE3E6EC),
           ),
           if (_orders.isEmpty)
             Padding(
@@ -3448,11 +3863,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     Icon(
                       Icons.inbox_outlined,
                       size: 40,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                      color: theme.colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.4),
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Aún no hay pedidos registrados',
+                      'Aún no hay pedidos',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
@@ -3516,12 +3932,15 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                           filamentColor: _filamentColor,
                           consumableIcon: _consumableCategoryIcon,
                           onEditBatch: () => _editBatch(_selectedBatchId ?? ''),
-                          onDeleteBatch: () => _confirmDeleteBatch(_selectedBatchId ?? ''),
+                          onDeleteBatch: () =>
+                              _confirmDeleteBatch(_selectedBatchId ?? ''),
                           onEditOrder: _editOrder,
                           onRemoveOrder: _removeOrder,
                           onShowOrderDetails: _showOrderDetails,
                           onEditConsumable: _editConsumable,
                           onRemoveConsumable: _removeConsumable,
+                          onReceiveConsumables: () =>
+                              _receiveConsumablesBatch(_selectedBatchId ?? ''),
                           onExportBatchWord: (batchId) {
                             _exportOrdersToWord(specificBatchId: batchId);
                           },
@@ -3569,7 +3988,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                       color: Theme.of(context).brightness == Brightness.dark
                           ? const Color(0xFF1E222B)
                           : Colors.white,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                      borderRadius:
+                          const BorderRadius.vertical(top: Radius.circular(20)),
                     ),
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                     child: Column(
@@ -3617,6 +4037,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                                 Navigator.of(sheetContext).pop();
                                 await _removeConsumable(order, idx);
                               },
+                              onReceiveConsumables: () =>
+                                  _receiveConsumablesBatch(bId),
                               onExportBatchWord: (_) {
                                 Navigator.of(sheetContext).pop();
                                 _exportOrdersToWord(specificBatchId: bId);
@@ -3637,7 +4059,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
   }
 
   Future<void> _confirmDeleteBatch(String batchId) async {
-    final batchOrders = _orders.where((o) => o.effectiveBatchId == batchId).toList();
+    final batchOrders =
+        _orders.where((o) => o.effectiveBatchId == batchId).toList();
     if (batchOrders.isEmpty) return;
 
     final theme = Theme.of(context);
@@ -3649,7 +4072,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.10)
+                : const Color(0xFFE2E8F0),
           ),
         ),
         titlePadding: const EdgeInsets.fromLTRB(22, 20, 22, 12),
@@ -3661,10 +4086,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: theme.colorScheme.error.withValues(alpha: isDark ? 0.20 : 0.10),
+                color: theme.colorScheme.error
+                    .withValues(alpha: isDark ? 0.20 : 0.10),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.delete_outline_rounded, color: theme.colorScheme.error, size: 20),
+              child: Icon(Icons.delete_outline_rounded,
+                  color: theme.colorScheme.error, size: 20),
             ),
             const SizedBox(width: 12),
             const Expanded(
@@ -3685,9 +4112,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
             style: OutlinedButton.styleFrom(
               foregroundColor: theme.colorScheme.onSurface,
               side: BorderSide(
-                color: isDark ? Colors.white.withValues(alpha: 0.15) : const Color(0xFFCBD5E1),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.15)
+                    : const Color(0xFFCBD5E1),
               ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             child: const Text('Cancelar'),
           ),
@@ -3696,7 +4126,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
             style: FilledButton.styleFrom(
               backgroundColor: theme.colorScheme.error,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             child: const Text('Eliminar'),
           ),
@@ -3718,11 +4149,17 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
   }
 
   Future<void> _editBatch(String batchId) async {
-    final batchOrders = _orders.where((o) => o.effectiveBatchId == batchId).toList();
+    final batchOrders =
+        _orders.where((o) => o.effectiveBatchId == batchId).toList();
     if (batchOrders.isEmpty) return;
 
     // Recolectar todos los ítems editables del lote
-    final items = <({bool isFilament, _MaterialOrder order, int consumableIndex, String title})>[];
+    final items = <({
+      bool isFilament,
+      _MaterialOrder order,
+      int consumableIndex,
+      String title
+    })>[];
     for (final order in batchOrders) {
       if (!order.isConsumableOnly && order.material.isNotEmpty) {
         items.add((
@@ -3765,7 +4202,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.10)
+                : const Color(0xFFE2E8F0),
           ),
         ),
         titlePadding: const EdgeInsets.fromLTRB(22, 20, 22, 12),
@@ -3777,10 +4216,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.20 : 0.10),
+                color: const Color(0xFF2563EB)
+                    .withValues(alpha: isDark ? 0.20 : 0.10),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.edit_outlined, color: Color(0xFF2563EB), size: 19),
+              child: const Icon(Icons.edit_outlined,
+                  color: Color(0xFF2563EB), size: 19),
             ),
             const SizedBox(width: 12),
             const Expanded(
@@ -3799,9 +4240,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
               for (var i = 0; i < items.length; i++)
                 ListTile(
                   dense: true,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                   leading: Icon(
-                    items[i].isFilament ? Icons.circle : Icons.inventory_2_outlined,
+                    items[i].isFilament
+                        ? Icons.circle
+                        : Icons.inventory_2_outlined,
                     size: 16,
                     color: items[i].isFilament
                         ? _filamentColor(items[i].order.color)
@@ -3809,7 +4253,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   ),
                   title: Text(
                     items[i].title,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded, size: 18),
                   onTap: () => Navigator.of(dialogCtx).pop(i),
@@ -3826,7 +4271,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
       ),
     );
 
-    if (selectedIndex != null && selectedIndex >= 0 && selectedIndex < items.length) {
+    if (selectedIndex != null &&
+        selectedIndex >= 0 &&
+        selectedIndex < items.length) {
       final chosen = items[selectedIndex];
       if (chosen.isFilament) {
         await _editOrder(chosen.order);
@@ -4027,23 +4474,60 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
 
   IconData _consumableCategoryIcon(String name) {
     final lower = name.trim().toLowerCase();
-    if (lower.contains('nozzle') || lower.contains('boquilla') || lower.contains('hotend') || lower.contains('bloque') || lower.contains('garganta')) {
+    if (lower.contains('nozzle') ||
+        lower.contains('boquilla') ||
+        lower.contains('hotend') ||
+        lower.contains('bloque') ||
+        lower.contains('garganta')) {
       return Icons.hardware_rounded;
-    } else if (lower.contains('cama') || lower.contains('bed') || lower.contains('pei') || lower.contains('vidrio') || lower.contains('placa') || lower.contains('lamina')) {
+    } else if (lower.contains('cama') ||
+        lower.contains('bed') ||
+        lower.contains('pei') ||
+        lower.contains('vidrio') ||
+        lower.contains('placa') ||
+        lower.contains('lamina')) {
       return Icons.crop_portrait_rounded;
-    } else if (lower.contains('tubo') || lower.contains('ptfe') || lower.contains('bowden') || lower.contains('manguera')) {
+    } else if (lower.contains('tubo') ||
+        lower.contains('ptfe') ||
+        lower.contains('bowden') ||
+        lower.contains('manguera')) {
       return Icons.linear_scale_rounded;
-    } else if (lower.contains('alcohol') || lower.contains('isoprop') || lower.contains('pegamento') || lower.contains('laca') || lower.contains('resina') || lower.contains('limpiador')) {
+    } else if (lower.contains('alcohol') ||
+        lower.contains('isoprop') ||
+        lower.contains('pegamento') ||
+        lower.contains('laca') ||
+        lower.contains('resina') ||
+        lower.contains('limpiador')) {
       return Icons.sanitizer_rounded;
-    } else if (lower.contains('termistor') || lower.contains('sensor') || lower.contains('resistencia') || lower.contains('cable') || lower.contains('motor') || lower.contains('placa base')) {
+    } else if (lower.contains('termistor') ||
+        lower.contains('sensor') ||
+        lower.contains('resistencia') ||
+        lower.contains('cable') ||
+        lower.contains('motor') ||
+        lower.contains('placa base')) {
       return Icons.electric_bolt_rounded;
-    } else if (lower.contains('ventilador') || lower.contains('fan') || lower.contains('cooler') || lower.contains('disipador')) {
+    } else if (lower.contains('ventilador') ||
+        lower.contains('fan') ||
+        lower.contains('cooler') ||
+        lower.contains('disipador')) {
       return Icons.air_rounded;
-    } else if (lower.contains('correa') || lower.contains('polea') || lower.contains('rodamiento') || lower.contains('guia') || lower.contains('husillo') || lower.contains('tornillo')) {
+    } else if (lower.contains('correa') ||
+        lower.contains('polea') ||
+        lower.contains('rodamiento') ||
+        lower.contains('guia') ||
+        lower.contains('husillo') ||
+        lower.contains('tornillo')) {
       return Icons.settings_rounded;
-    } else if (lower.contains('filtro') || lower.contains('hepa') || lower.contains('carbon')) {
+    } else if (lower.contains('filtro') ||
+        lower.contains('hepa') ||
+        lower.contains('carbon')) {
       return Icons.filter_alt_outlined;
-    } else if (lower.contains('espatula') || lower.contains('pinza') || lower.contains('alicates') || lower.contains('llave') || lower.contains('herramienta') || lower.contains('calibrador')) {
+    } else if (lower.contains('espatula') ||
+        lower.contains('pinza') ||
+        lower.contains('alicates') ||
+        lower.contains('llave') ||
+        lower.contains('herramienta') ||
+        lower.contains('calibrador')) {
       return Icons.handyman_rounded;
     }
     return Icons.build_circle_outlined;
@@ -4056,7 +4540,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
     return '$day/$month/${date.year}';
   }
 
-  Future<void> _exportOrdersToWord({String? specificBatchId, bool onlyLastBatch = false}) async {
+  Future<void> _exportOrdersToWord(
+      {String? specificBatchId, bool onlyLastBatch = false}) async {
     if (_orders.isEmpty) {
       _showMessage('No hay pedidos en la tabla para exportar.', isError: true);
       return;
@@ -4067,13 +4552,16 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
     // De lo contrario, si onlyLastBatch es true se usa el último lote, o si no todos.
     final List<_MaterialOrder> targetOrders;
     if (specificBatchId != null && specificBatchId.isNotEmpty) {
-      targetOrders = _orders.where((o) => o.effectiveBatchId == specificBatchId).toList();
+      targetOrders =
+          _orders.where((o) => o.effectiveBatchId == specificBatchId).toList();
     } else if (onlyLastBatch && _lastSubmittedBatchIds.isNotEmpty) {
       final lastBatches = _orders
           .where((o) => _lastSubmittedBatchIds.contains(o.id))
           .map((o) => o.effectiveBatchId)
           .toSet();
-      targetOrders = _orders.where((o) => lastBatches.contains(o.effectiveBatchId)).toList();
+      targetOrders = _orders
+          .where((o) => lastBatches.contains(o.effectiveBatchId))
+          .toList();
     } else {
       targetOrders = List<_MaterialOrder>.from(_orders);
     }
@@ -4119,7 +4607,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
               side: BorderSide(
-                color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : const Color(0xFFE2E8F0),
               ),
             ),
             titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 12),
@@ -4131,10 +4621,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.20 : 0.12),
+                    color: const Color(0xFF2563EB)
+                        .withValues(alpha: isDark ? 0.20 : 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.description_outlined, color: Color(0xFF3B82F6), size: 18),
+                  child: const Icon(Icons.description_outlined,
+                      color: Color(0xFF3B82F6), size: 18),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -4163,17 +4655,23 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   children: [
                     // Tarjeta informativa de los ítems que se van a exportar
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF161A22) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF161A22)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : const Color(0xFFE2E8F0),
                         ),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.info_outline_rounded, size: 18, color: colors.primary),
+                          Icon(Icons.info_outline_rounded,
+                              size: 18, color: colors.primary),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -4181,7 +4679,9 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
-                                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                                color: isDark
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF475569),
                               ),
                             ),
                           ),
@@ -4213,12 +4713,17 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                         }
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 11),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF20242D) : const Color(0xFFF5F6F9),
+                          color: isDark
+                              ? const Color(0xFF20242D)
+                              : const Color(0xFFF5F6F9),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE5E7EB),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : const Color(0xFFE5E7EB),
                           ),
                         ),
                         child: Row(
@@ -4227,7 +4732,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                             const SizedBox(width: 10),
                             Text(
                               formattedDate,
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 13),
                             ),
                             const Spacer(),
                             const Icon(Icons.edit_calendar_outlined, size: 16),
@@ -4252,7 +4758,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                       decoration: _macInputDecoration(
                         context,
                         hintText: 'OFICIO No.: P. XXXX/$year',
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -4272,7 +4779,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                       decoration: _macInputDecoration(
                         context,
                         hintText: 'Asunto de la solicitud...',
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                       ),
                     ),
                   ],
@@ -4371,7 +4879,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         await XFile.fromData(
           Uint8List.fromList(bytes),
           name: fileName,
-          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          mimeType:
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         ).saveTo(location.path);
       } else {
         await share_plus.SharePlus.instance.share(
@@ -4379,7 +4888,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
             files: [
               share_plus.XFile.fromData(
                 Uint8List.fromList(bytes),
-                mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                mimeType:
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
               ),
             ],
             fileNameOverrides: [fileName],
@@ -4704,7 +5214,8 @@ class _MaterialOrder {
             .toList();
     return _MaterialOrder(
       id: id,
-      batchId: savedBatchId ?? (legacyTimestamp != null ? '$legacyTimestamp' : id.split('_').first),
+      batchId: savedBatchId ??
+          (legacyTimestamp != null ? '$legacyTimestamp' : id.split('_').first),
       createdAt: createdAt,
       link: link,
       material: material,
@@ -5250,7 +5761,9 @@ class _LoteListItem extends StatelessWidget {
 
     final borderColor = isSelected
         ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.60 : 0.40)
-        : (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE3E6EC));
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : const Color(0xFFE3E6EC));
 
     final totalFormatted = totalCost.truncateToDouble() == totalCost
         ? '\$${totalCost.toStringAsFixed(0)}'
@@ -5324,9 +5837,11 @@ class _LoteDetalle extends StatelessWidget {
   final VoidCallback onDeleteBatch;
   final Future<void> Function(_MaterialOrder) onEditOrder;
   final Future<void> Function(_MaterialOrder) onRemoveOrder;
-  final Future<void> Function(_MaterialOrder, {String? pageLink}) onShowOrderDetails;
+  final Future<void> Function(_MaterialOrder, {String? pageLink})
+      onShowOrderDetails;
   final Future<void> Function(_MaterialOrder, int) onEditConsumable;
   final Future<void> Function(_MaterialOrder, int) onRemoveConsumable;
+  final VoidCallback onReceiveConsumables;
   final void Function(String) onExportBatchWord;
 
   const _LoteDetalle({
@@ -5345,6 +5860,7 @@ class _LoteDetalle extends StatelessWidget {
     required this.onShowOrderDetails,
     required this.onEditConsumable,
     required this.onRemoveConsumable,
+    required this.onReceiveConsumables,
     required this.onExportBatchWord,
   });
 
@@ -5390,7 +5906,9 @@ class _LoteDetalle extends StatelessWidget {
         color: isDark ? const Color(0xFF1E222B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE3E6EC),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : const Color(0xFFE3E6EC),
           width: 1,
         ),
       ),
@@ -5431,6 +5949,33 @@ class _LoteDetalle extends StatelessWidget {
                 siteName: siteName,
                 filamentColor: filamentColor,
                 consumableIcon: consumableIcon,
+                onViewItem: () {
+                  final it = flatItems[i];
+                  if (it.isFilament) {
+                    onShowOrderDetails(it.order);
+                  } else {
+                    onShowOrderDetails(
+                      it.order,
+                      pageLink: it.consumable?.link ?? it.order.link,
+                    );
+                  }
+                },
+                onEditItem: () {
+                  final it = flatItems[i];
+                  if (it.isFilament) {
+                    onEditOrder(it.order);
+                  } else {
+                    onEditConsumable(it.order, it.consumableIndex);
+                  }
+                },
+                onRemoveItem: () {
+                  final it = flatItems[i];
+                  if (it.isFilament) {
+                    onRemoveOrder(it.order);
+                  } else {
+                    onRemoveConsumable(it.order, it.consumableIndex);
+                  }
+                },
                 onOpenLink: onOpenLink,
                 onTapItem: () {
                   final it = flatItems[i];
@@ -5450,7 +5995,9 @@ class _LoteDetalle extends StatelessWidget {
                   child: Divider(
                     height: 1,
                     thickness: 1,
-                    color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFEFEFEF),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : const Color(0xFFEFEFEF),
                   ),
                 )
               else
@@ -5461,7 +6008,9 @@ class _LoteDetalle extends StatelessWidget {
             Divider(
               height: 1,
               thickness: 1,
-              color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE3E6EC),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFE3E6EC),
             ),
             const SizedBox(height: 18),
 
@@ -5500,9 +6049,12 @@ class _LoteDetalle extends StatelessWidget {
                   onPressed: onEditBatch,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF2563EB),
-                    side: const BorderSide(color: Color(0xFF2563EB), width: 1.2),
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    side:
+                        const BorderSide(color: Color(0xFF2563EB), width: 1.2),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   child: Text(
                     'Editar',
@@ -5517,9 +6069,12 @@ class _LoteDetalle extends StatelessWidget {
                   onPressed: onDeleteBatch,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF2563EB),
-                    side: const BorderSide(color: Color(0xFF2563EB), width: 1.2),
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    side:
+                        const BorderSide(color: Color(0xFF2563EB), width: 1.2),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   child: Text(
                     'Eliminar',
@@ -5529,14 +6084,32 @@ class _LoteDetalle extends StatelessWidget {
                     ),
                   ),
                 ),
+                OutlinedButton.icon(
+                  key: const ValueKey('batch_action_receive_consumables'),
+                  onPressed: onReceiveConsumables,
+                  icon: const Icon(Icons.inventory_2_outlined, size: 17),
+                  label: const Text('Agregar al inventario'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF059669),
+                    side:
+                        const BorderSide(color: Color(0xFF059669), width: 1.2),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
                 FilledButton(
                   key: const ValueKey('batch_action_export_word'),
                   onPressed: () => onExportBatchWord(batchId),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF2563EB),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   child: Text(
                     'Exportar Word',
@@ -5577,6 +6150,9 @@ class _ItemRow extends StatelessWidget {
   final Color Function(String) filamentColor;
   final IconData Function(String) consumableIcon;
   final Future<void> Function(String) onOpenLink;
+  final VoidCallback onViewItem;
+  final VoidCallback onEditItem;
+  final VoidCallback onRemoveItem;
   final VoidCallback onTapItem;
 
   const _ItemRow({
@@ -5585,6 +6161,9 @@ class _ItemRow extends StatelessWidget {
     required this.filamentColor,
     required this.consumableIcon,
     required this.onOpenLink,
+    required this.onViewItem,
+    required this.onEditItem,
+    required this.onRemoveItem,
     required this.onTapItem,
   });
 
@@ -5602,7 +6181,7 @@ class _ItemRow extends StatelessWidget {
     final double? remainingGrams;
 
     if (item.isFilament) {
-      name = '${item.order.material} ${item.order.color}'.trim();
+      name = item.order.material.trim();
       link = item.order.link;
       urgency = item.order.urgency;
       reason = item.order.urgencyDetails.trim().isNotEmpty
@@ -5641,12 +6220,55 @@ class _ItemRow extends StatelessWidget {
         ? '\$${item.cost.toStringAsFixed(0)}'
         : '\$${item.cost.toStringAsFixed(2)}';
 
-    return InkWell(
-      onTap: onTapItem,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
+    final itemKey = item.isFilament
+        ? ValueKey('order_item_${item.order.id}')
+        : ValueKey(
+            'order_consumable_item_${item.order.id}_${item.consumableIndex}',
+          );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 500;
+        final actionButtons = Wrap(
+          spacing: 2,
+          runSpacing: 2,
+          children: [
+            IconButton(
+              key: item.isFilament
+                  ? ValueKey('view_order_${item.order.id}')
+                  : ValueKey(
+                      'view_order_${item.order.id}_consumable_${item.consumableIndex}',
+                    ),
+              tooltip: 'Ver detalles',
+              icon: const Icon(Icons.visibility_outlined, size: 18),
+              onPressed: onViewItem,
+            ),
+            IconButton(
+              key: item.isFilament
+                  ? ValueKey('edit_order_${item.order.id}')
+                  : ValueKey(
+                      'edit_order_consumable_${item.order.id}_${item.consumableIndex}',
+                    ),
+              tooltip: 'Editar',
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              onPressed: onEditItem,
+            ),
+            IconButton(
+              key: item.isFilament
+                  ? ValueKey('remove_order_${item.order.id}')
+                  : item.consumableIndex == 0
+                      ? ValueKey('remove_consumable_order_${item.order.id}')
+                      : ValueKey(
+                          'remove_order_consumable_${item.order.id}_${item.consumableIndex}',
+                        ),
+              tooltip: 'Eliminar',
+              icon: const Icon(Icons.delete_outline, size: 18),
+              onPressed: onRemoveItem,
+            ),
+          ],
+        );
+
+        final content = Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // Icono o círculo a la izquierda
@@ -5659,7 +6281,9 @@ class _ItemRow extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: filamentColor(item.order.color),
                   border: Border.all(
-                    color: isDark ? Colors.white.withValues(alpha: 0.20) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.20)
+                        : const Color(0xFFCBD5E1),
                     width: 1,
                   ),
                 ),
@@ -5670,7 +6294,8 @@ class _ItemRow extends StatelessWidget {
                 height: 22,
                 margin: const EdgeInsets.only(right: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.20 : 0.12),
+                  color: const Color(0xFF2563EB)
+                      .withValues(alpha: isDark ? 0.20 : 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Icon(
@@ -5694,8 +6319,10 @@ class _ItemRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       if (link.isNotEmpty)
                         InkWell(
@@ -5713,22 +6340,17 @@ class _ItemRow extends StatelessWidget {
                       else
                         Text(
                           domain.isEmpty ? 'Sin enlace' : domain,
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF667085)),
                         ),
-                      if (reason.isNotEmpty) ...[
-                        const Text(
-                          ' · ',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF667085)),
+                      if (reason.isNotEmpty)
+                        Text(
+                          reason,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF667085)),
                         ),
-                        Flexible(
-                          child: Text(
-                            reason,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ],
@@ -5754,7 +6376,9 @@ class _ItemRow extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (item.isFilament && spoolGrams != null && remainingGrams != null) ...[
+                  if (item.isFilament &&
+                      spoolGrams != null &&
+                      remainingGrams != null) ...[
                     const SizedBox(height: 3),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
@@ -5768,7 +6392,8 @@ class _ItemRow extends StatelessWidget {
                           backgroundColor: isDark
                               ? Colors.white.withValues(alpha: 0.10)
                               : const Color(0xFFE2E8F0),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                              Color(0xFF2563EB)),
                         ),
                       ),
                     ),
@@ -5791,8 +6416,39 @@ class _ItemRow extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
+        );
+
+        return InkWell(
+          key: itemKey,
+          onTap: onTapItem,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: compact
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      content,
+                      const SizedBox(height: 8),
+                      actionButtons,
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 60,
+                          child: content,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      actionButtons,
+                    ],
+                  ),
+          ),
+        );
+      },
     );
   }
 }

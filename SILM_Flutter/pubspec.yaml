@@ -32,4 +32,5 @@ flutter:
     - assets/cmi_template.xlsx
     - assets/inventario_template.docx
     - assets/silm_icon.png
+    - assets/consumable_nozzle_logo.png
     - assets/templates/inventario_template.docx

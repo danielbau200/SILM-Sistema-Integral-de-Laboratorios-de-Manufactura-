@@ -776,6 +776,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onToggleMenu: _togglePinned,
           onHoverMenu: () => _onHoverMenu(true),
           isPinned: _isPinned,
+          loadTemporaryDemoOrders: true,
         );
       case ActivePanel.export:
         return ExportScreen(
@@ -1495,6 +1496,7 @@ class MaterialOrderScreen extends StatefulWidget {
   final VoidCallback onToggleMenu;
   final VoidCallback onHoverMenu;
   final bool isPinned;
+  final bool loadTemporaryDemoOrders;
 
   const MaterialOrderScreen({
     super.key,
@@ -1502,6 +1504,7 @@ class MaterialOrderScreen extends StatefulWidget {
     required this.onToggleMenu,
     required this.onHoverMenu,
     required this.isPinned,
+    this.loadTemporaryDemoOrders = false,
   });
 
   @override
@@ -1550,8 +1553,21 @@ class _MaterialOrderScreenState extends State<MaterialOrderScreen> {
                 PedidoMaterialesWidget(
                   key: _pedidoKey,
                   embedded: true,
+                  loadTemporaryDemoOrders: widget.loadTemporaryDemoOrders,
                   onOrdersChanged: () {
                     if (mounted) setState(() {});
+                  },
+                  onReceiveConsumables: (consumables) async {
+                    for (final consumable in consumables) {
+                      await widget.inventoryVm.addConsumableToInventory(
+                        name: consumable['name'] as String,
+                        quantity: (consumable['quantity'] as num).toDouble(),
+                        cost: (consumable['cost'] as num).toDouble(),
+                        unit: consumable['unit'] as String? ?? 'piezas',
+                        link: consumable['link'] as String?,
+                        notes: consumable['notes'] as String?,
+                      );
+                    }
                   },
                 ),
                 const SizedBox(height: 16),
@@ -5208,7 +5224,7 @@ class _FormState extends State<PrintFormScreen> {
   }
 
   Widget _buildPrinterInfoPanel() => formCard(
-        title: 'Datos de la impresora',
+        title: 'DATOS DE LA IMPRESORA',
         subtitle: 'Identifica la impresora o impresoras utilizadas',
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -5505,7 +5521,7 @@ class _FormState extends State<PrintFormScreen> {
                   _buildPrinterInfoPanel(),
                   const SizedBox(height: 16),
                   formCard(
-                    title: 'Información de la Pieza',
+                    title: 'INFORMACIÓN DE LA PIEZA',
                     subtitle:
                         'Datos del proyecto, archivo 3D y tiempo de impresión',
                     child: Column(
@@ -5685,7 +5701,7 @@ class _FormState extends State<PrintFormScreen> {
                   ),
                   const SizedBox(height: 16),
                   formCard(
-                    title: 'Materiales Utilizados',
+                    title: 'MATERIALES UTILIZADOS',
                     subtitle:
                         'Gramos consumidos POR UNIDAD de pieza individual',
                     trailing: Row(
@@ -10458,13 +10474,22 @@ class _ExportState extends State<ExportScreen> {
                 const SizedBox(width: 10),
 
                 // Selector de Periodo y Semestre (disponible en ambas pestañas: Impresiones e Inventario)
-                SilmPopupDropdown<String>(
+                DropdownButton<String>(
                   value: period,
-                  options: periodOptions,
-                  height: 36,
-                  leadingIcon: Icons.calendar_today_outlined,
-                  tooltip: 'Seleccionar periodo',
-                  onSelected: (v) {
+                  isDense: true,
+                  underline: const SizedBox.shrink(),
+                  style: TextStyle(color: textPrimary, fontSize: 12),
+                  dropdownColor: surfaceCard,
+                  items: periodOptions
+                      .map(
+                        (option) => DropdownMenuItem<String>(
+                          value: option.value,
+                          child: Text(option.label),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v == null) return;
                     setState(() {
                       period = v;
                       selectedPrint.clear();
@@ -11176,7 +11201,7 @@ class _ExportState extends State<ExportScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              '${item.stockActual.toInt()} g',
+                              '${item.stockActual.toInt()} ${item.stockUnit}',
                               style: TextStyle(
                                 color: isLow ? semanticDanger : textPrimary,
                                 fontSize: 11,
@@ -11207,7 +11232,7 @@ class _ExportState extends State<ExportScreen> {
                   SizedBox(
                     width: 90,
                     child: Text(
-                      '${item.stockInicial.toInt()} g',
+                      '${item.stockInicial.toInt()} ${item.stockUnit}',
                       textAlign: TextAlign.right,
                       style: TextStyle(color: textSecondary, fontSize: 11),
                     ),
@@ -11270,7 +11295,7 @@ class _ExportState extends State<ExportScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${item.brand} · ${item.stockActual.toInt()} g de ${item.stockInicial.toInt()} g',
+                          '${item.brand} · ${item.stockActual.toInt()} ${item.stockUnit} de ${item.stockInicial.toInt()} ${item.stockUnit}',
                           style: TextStyle(color: textMuted, fontSize: 10),
                         ),
                       ],
@@ -11702,12 +11727,18 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Icono Carrete de Filamento (Left Column)
-              _SpoolIconWidget(
-                spoolColor: spoolColor,
-                isDepleted: depleted,
-                isDarkMode: widget.isDarkMode,
-                size: 40,
-              ),
+              item.isConsumable
+                  ? _ConsumableIconWidget(
+                      itemId: item.id,
+                      isDarkMode: widget.isDarkMode,
+                      size: 40,
+                    )
+                  : _SpoolIconWidget(
+                      spoolColor: spoolColor,
+                      isDepleted: depleted,
+                      isDarkMode: widget.isDarkMode,
+                      size: 40,
+                    ),
               const SizedBox(width: 14),
 
               // Contenido Bento (Right Column)
@@ -11762,7 +11793,10 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                             Material(
                               color: Colors.transparent,
                               child: PopupMenuButton<String>(
-                                tooltip: 'Opciones de carrete',
+                                key: ValueKey('inventory_item_menu_${item.id}'),
+                                tooltip: item.isConsumable
+                                    ? 'Opciones de consumible'
+                                    : 'Opciones de carrete',
                                 icon: Container(
                                   width: 24,
                                   height: 24,
@@ -11820,8 +11854,12 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                                             size: 15,
                                             color: widget.textSecondary),
                                         const SizedBox(width: 8),
-                                        const Text('Editar carrete',
-                                            style: TextStyle(fontSize: 12)),
+                                        Text(
+                                            item.isConsumable
+                                                ? 'Editar consumible'
+                                                : 'Editar carrete',
+                                            style:
+                                                const TextStyle(fontSize: 12)),
                                       ],
                                     ),
                                   ),
@@ -11833,8 +11871,12 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                                             size: 15,
                                             color: widget.textSecondary),
                                         const SizedBox(width: 8),
-                                        const Text('Duplicar carrete',
-                                            style: TextStyle(fontSize: 12)),
+                                        Text(
+                                            item.isConsumable
+                                                ? 'Duplicar consumible'
+                                                : 'Duplicar carrete',
+                                            style:
+                                                const TextStyle(fontSize: 12)),
                                       ],
                                     ),
                                   ),
@@ -11893,28 +11935,19 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${item.stockActual.toInt()} g',
-                                  style: TextStyle(
-                                    color: low
-                                        ? widget.semanticDanger
-                                        : widget.textPrimary,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                            Expanded(
+                              child: Text(
+                                '${item.stockActual.toInt()} ${item.stockUnit} de ${item.stockInicial.toInt()} ${item.stockUnit}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: low
+                                      ? widget.semanticDanger
+                                      : widget.textPrimary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                Text(
-                                  '  de ${item.stockInicial.toInt()} g',
-                                  style: TextStyle(
-                                    color: widget.textMuted,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                             Text(
                               '${(ratio * 100).toInt()}%',
@@ -12096,6 +12129,77 @@ class _InventoryTableRowWidget extends StatefulWidget {
       _InventoryTableRowWidgetState();
 }
 
+class _ConsumableIconWidget extends StatelessWidget {
+  final String itemId;
+  final bool isDarkMode;
+  final double size;
+
+  const _ConsumableIconWidget({
+    required this.itemId,
+    required this.isDarkMode,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = Image.asset(
+      'assets/consumable_nozzle_logo.png',
+      width: size * 0.9,
+      height: size * 0.9,
+      fit: BoxFit.contain,
+    );
+
+    return Container(
+      key: ValueKey('inventory_consumable_logo_$itemId'),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: isDarkMode ? const Color(0xFF18181B) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDarkMode ? const Color(0xFF26262B) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDarkMode ? 0.20 : 0.04),
+            blurRadius: 4,
+            offset: const Offset(0, 1.5),
+          ),
+        ],
+      ),
+      child: Center(
+        child: isDarkMode
+            ? ColorFiltered(
+                colorFilter: const ColorFilter.matrix([
+                  -1,
+                  0,
+                  0,
+                  0,
+                  255,
+                  0,
+                  -1,
+                  0,
+                  0,
+                  255,
+                  0,
+                  0,
+                  -1,
+                  0,
+                  255,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                ]),
+                child: logo,
+              )
+            : logo,
+      ),
+    );
+  }
+}
+
 class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
   bool _isHovered = false;
 
@@ -12122,26 +12226,34 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                 flex: 3,
                 child: Row(
                   children: [
-                    Container(
-                      width: 15,
-                      height: 15,
-                      decoration: BoxDecoration(
-                        color: widget.spoolColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: widget.spoolColor.computeLuminance() > 0.8
-                              ? Colors.black26
-                              : Colors.transparent,
-                          width: 0.8,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: widget.spoolColor.withValues(alpha: 0.35),
-                            blurRadius: 6,
+                    item.isConsumable
+                        ? _ConsumableIconWidget(
+                            itemId: item.id,
+                            isDarkMode: widget.isDarkMode,
+                            size: 24,
+                          )
+                        : Container(
+                            width: 15,
+                            height: 15,
+                            decoration: BoxDecoration(
+                              color: widget.spoolColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color:
+                                    widget.spoolColor.computeLuminance() > 0.8
+                                        ? Colors.black26
+                                        : Colors.transparent,
+                                width: 0.8,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color:
+                                      widget.spoolColor.withValues(alpha: 0.35),
+                                  blurRadius: 6,
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
-                    ),
                     const SizedBox(width: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -12245,7 +12357,7 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
               Expanded(
                 flex: 2,
                 child: Text(
-                  '${item.stockActual.toInt()} g / ${item.stockInicial.toInt()} g',
+                  '${item.stockActual.toInt()} ${item.stockUnit} / ${item.stockInicial.toInt()} ${item.stockUnit}',
                   style: TextStyle(
                     color:
                         widget.low ? widget.semanticDanger : widget.textPrimary,
@@ -12316,6 +12428,7 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
               SizedBox(
                 width: 40,
                 child: PopupMenuButton<String>(
+                  key: ValueKey('inventory_item_menu_${item.id}'),
                   tooltip: 'Opciones',
                   icon: Icon(Icons.more_horiz_rounded,
                       size: 18, color: widget.textSecondary),
@@ -12363,8 +12476,11 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                           Icon(Icons.edit_outlined,
                               size: 15, color: widget.textSecondary),
                           const SizedBox(width: 8),
-                          const Text('Editar carrete',
-                              style: TextStyle(fontSize: 12)),
+                          Text(
+                              item.isConsumable
+                                  ? 'Editar consumible'
+                                  : 'Editar carrete',
+                              style: const TextStyle(fontSize: 12)),
                         ],
                       ),
                     ),
@@ -12375,8 +12491,11 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                           Icon(Icons.copy_outlined,
                               size: 15, color: widget.textSecondary),
                           const SizedBox(width: 8),
-                          const Text('Duplicar carrete',
-                              style: TextStyle(fontSize: 12)),
+                          Text(
+                              item.isConsumable
+                                  ? 'Duplicar consumible'
+                                  : 'Duplicar carrete',
+                              style: const TextStyle(fontSize: 12)),
                         ],
                       ),
                     ),
@@ -12441,6 +12560,7 @@ class _InventoryState extends State<InventoryScreen> {
   String statusFilter = 'Todos'; // 'Todos', 'Activos', 'Bajo', 'Agotados'
   String materialFilter = 'Todos';
   int inventoryView = 0;
+  bool _showConsumablesOnly = false;
 
   @override
   void initState() {
@@ -12684,6 +12804,8 @@ class _InventoryState extends State<InventoryScreen> {
         animation: vm,
         builder: (_, __) {
           final items = vm.inventoryItems.where((i) {
+            if (_showConsumablesOnly && !i.isConsumable) return false;
+
             // Filtro de búsqueda
             if (search.trim().isNotEmpty) {
               final q = search.trim().toLowerCase();
@@ -12757,6 +12879,39 @@ class _InventoryState extends State<InventoryScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: ElevatedButton.icon(
+                    key: const ValueKey('new_consumable_button'),
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ConsumableTemplateScreen(vm: vm),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded,
+                        size: 18, color: Colors.white),
+                    label: const Text(
+                      'Nuevo Consumible',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 0),
+                      backgroundColor: accentPetrol,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: ElevatedButton.icon(
+                    key: const ValueKey('new_spool_button'),
                     onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -12815,8 +12970,9 @@ class _InventoryState extends State<InventoryScreen> {
                               fontFamily: '-apple-system',
                             ),
                             decoration: InputDecoration(
-                              hintText:
-                                  'Buscar por material, color, marca o ubicación...',
+                              hintText: _showConsumablesOnly
+                                  ? 'Buscar consumible, marca o ubicación...'
+                                  : 'Buscar por material, color, marca o ubicación...',
                               hintStyle: TextStyle(
                                 color: textMuted,
                                 fontSize: 12.5,
@@ -12884,6 +13040,35 @@ class _InventoryState extends State<InventoryScreen> {
                         },
                       ),
                       const SizedBox(width: 10),
+                      FilterChip(
+                        key: const ValueKey('inventory_consumables_filter'),
+                        selected: _showConsumablesOnly,
+                        onSelected: (selected) => setState(() {
+                          _showConsumablesOnly = selected;
+                          if (selected) materialFilter = 'Todos';
+                        }),
+                        avatar: Icon(
+                          Icons.build_circle_outlined,
+                          size: 16,
+                          color: _showConsumablesOnly
+                              ? Colors.white
+                              : textSecondary,
+                        ),
+                        label: const Text('Consumibles'),
+                        labelStyle: TextStyle(
+                          color: _showConsumablesOnly
+                              ? Colors.white
+                              : textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        selectedColor: accentPetrol,
+                        backgroundColor: surfaceCard,
+                        side: BorderSide(color: borderSubtle),
+                        showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      const SizedBox(width: 8),
 
                       // Selector de Vista estilo Segmented Control de macOS
                       Container(
@@ -12941,8 +13126,12 @@ class _InventoryState extends State<InventoryScreen> {
                                   search.isNotEmpty ||
                                           statusFilter != 'Todos' ||
                                           materialFilter != 'Todos'
-                                      ? 'No se encontraron carretes con estos filtros'
-                                      : 'No hay carretes registrados',
+                                      ? _showConsumablesOnly
+                                          ? 'No se encontraron consumibles con estos filtros'
+                                          : 'No se encontraron carretes con estos filtros'
+                                      : _showConsumablesOnly
+                                          ? 'No hay consumibles registrados'
+                                          : 'No hay carretes registrados',
                                   style: TextStyle(
                                     color: textSecondary,
                                     fontSize: 13,
@@ -13174,7 +13363,9 @@ class _InventoryState extends State<InventoryScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => AddProductScreen(vm: vm, itemToEdit: item),
+          builder: (_) => item.isConsumable
+              ? ConsumableTemplateScreen(vm: vm, itemToEdit: item)
+              : AddProductScreen(vm: vm, itemToEdit: item),
         ),
       );
     } else if (val == 'copy') {
@@ -13390,7 +13581,7 @@ class _InventoryState extends State<InventoryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Color: ${item.color} · Capacidad inicial: ${item.stockInicial.toInt()} g',
+                    '${item.isConsumable ? 'Consumible' : 'Color: ${item.color}'} · Cantidad inicial: ${item.stockInicial.toInt()} ${item.stockUnit}',
                     style: TextStyle(color: textSecondary, fontSize: 12),
                   ),
                   if (item.notes?.trim().isNotEmpty == true) ...[
@@ -13403,98 +13594,101 @@ class _InventoryState extends State<InventoryScreen> {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: surfaceElevated,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: borderSubtle),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => setModalState(() => mode = 0),
-                            borderRadius: BorderRadius.circular(6),
-                            child: Container(
-                              alignment: Alignment.center,
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              decoration: BoxDecoration(
-                                color: mode == 0
-                                    ? surfaceCard
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(6),
-                                boxShadow: mode == 0
-                                    ? const [
-                                        BoxShadow(
-                                            color: Color(0x14000000),
-                                            blurRadius: 4)
-                                      ]
-                                    : null,
-                              ),
-                              child: Text(
-                                'Entrada directa',
-                                style: TextStyle(
-                                  color:
-                                      mode == 0 ? textPrimary : textSecondary,
-                                  fontSize: 12,
-                                  fontWeight: mode == 0
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
+                  if (!item.isConsumable)
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: surfaceElevated,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: borderSubtle),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => setModalState(() => mode = 0),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                alignment: Alignment.center,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: mode == 0
+                                      ? surfaceCard
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(6),
+                                  boxShadow: mode == 0
+                                      ? const [
+                                          BoxShadow(
+                                              color: Color(0x14000000),
+                                              blurRadius: 4)
+                                        ]
+                                      : null,
+                                ),
+                                child: Text(
+                                  'Entrada directa',
+                                  style: TextStyle(
+                                    color:
+                                        mode == 0 ? textPrimary : textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: mode == 0
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => setModalState(() => mode = 1),
-                            borderRadius: BorderRadius.circular(6),
-                            child: Container(
-                              alignment: Alignment.center,
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              decoration: BoxDecoration(
-                                color: mode == 1
-                                    ? surfaceCard
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(6),
-                                boxShadow: mode == 1
-                                    ? const [
-                                        BoxShadow(
-                                            color: Color(0x14000000),
-                                            blurRadius: 4)
-                                      ]
-                                    : null,
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.scale_outlined,
-                                      size: 13,
-                                      color: mode == 1
-                                          ? accentPetrol
-                                          : textSecondary),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Báscula + Tara',
-                                    style: TextStyle(
-                                      color: mode == 1
-                                          ? textPrimary
-                                          : textSecondary,
-                                      fontSize: 12,
-                                      fontWeight: mode == 1
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => setModalState(() => mode = 1),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                alignment: Alignment.center,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: mode == 1
+                                      ? surfaceCard
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(6),
+                                  boxShadow: mode == 1
+                                      ? const [
+                                          BoxShadow(
+                                              color: Color(0x14000000),
+                                              blurRadius: 4)
+                                        ]
+                                      : null,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.scale_outlined,
+                                        size: 13,
+                                        color: mode == 1
+                                            ? accentPetrol
+                                            : textSecondary),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Báscula + Tara',
+                                      style: TextStyle(
+                                        color: mode == 1
+                                            ? textPrimary
+                                            : textSecondary,
+                                        fontSize: 12,
+                                        fontWeight: mode == 1
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 14),
                   if (mode == 0) ...[
                     TextField(
@@ -13504,12 +13698,14 @@ class _InventoryState extends State<InventoryScreen> {
                       autofocus: true,
                       style: TextStyle(color: textPrimary, fontSize: 14),
                       decoration: fieldDecoration(
-                        'Gramos netos disponibles',
-                        hint: 'Ej: 750.0',
+                        item.isConsumable
+                            ? 'Cantidad disponible'
+                            : 'Gramos netos disponibles',
+                        hint: item.isConsumable ? 'Ej: 12' : 'Ej: 750.0',
                         suffix: Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 12),
-                          child: Text('gramos',
+                          child: Text(item.stockUnit,
                               style: TextStyle(
                                   color: textSecondary, fontSize: 12)),
                         ),
@@ -13612,8 +13808,10 @@ class _InventoryState extends State<InventoryScreen> {
                   }
                   Navigator.pop(dialogCtx);
                   vm.setExactStock(item, finalStock);
-                  toast(context,
-                      'Stock actualizado a ${finalStock.toStringAsFixed(1)} g');
+                  toast(
+                    context,
+                    'Stock actualizado a ${finalStock.toStringAsFixed(1)} ${item.stockUnit}',
+                  );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: accentPetrol,
@@ -13724,6 +13922,233 @@ class _InventoryState extends State<InventoryScreen> {
 // ==========================================
 // 8. AGREGAR / EDITAR CARRETE O MATERIAL
 // ==========================================
+class ConsumableTemplateScreen extends StatefulWidget {
+  final InventoryViewModel vm;
+  final InventoryItem? itemToEdit;
+
+  const ConsumableTemplateScreen({
+    super.key,
+    required this.vm,
+    this.itemToEdit,
+  });
+
+  @override
+  State<ConsumableTemplateScreen> createState() =>
+      _ConsumableTemplateScreenState();
+}
+
+class _ConsumableTemplateScreenState extends State<ConsumableTemplateScreen> {
+  final _nameController = TextEditingController();
+  final _quantityController = TextEditingController(text: '1');
+  String _unit = 'piezas';
+  bool _saving = false;
+
+  static const _units = [
+    'piezas',
+    'unidades',
+    'paquetes',
+    'frascos',
+    'litros',
+    'mililitros',
+    'metros',
+    'rollos',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.itemToEdit;
+    if (item != null) {
+      _nameController.text = item.color;
+      _quantityController.text = item.stockActual.toStringAsFixed(
+        item.stockActual == item.stockActual.roundToDouble() ? 0 : 1,
+      );
+      _unit = item.stockUnit;
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _quantityController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final name = _nameController.text.trim();
+    final quantity = double.tryParse(
+      _quantityController.text.trim().replaceAll(',', '.'),
+    );
+    if (name.isEmpty) {
+      toast(context, 'Escribe el nombre del consumible', isError: true);
+      return;
+    }
+    if (quantity == null || quantity <= 0) {
+      toast(context, 'Ingresa una cantidad válida mayor a cero', isError: true);
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final itemToEdit = widget.itemToEdit;
+      if (itemToEdit == null) {
+        await widget.vm.addConsumableToInventory(
+          name: name,
+          quantity: quantity,
+          cost: 0,
+          unit: _unit,
+        );
+      } else {
+        await widget.vm.updateItem(
+          itemToEdit.copyWith(
+            color: name,
+            stockActual: quantity,
+            stockUnit: _unit,
+          ),
+        );
+      }
+      if (!mounted) return;
+      toast(
+        context,
+        itemToEdit == null
+            ? 'Consumible agregado al inventario'
+            : 'Consumible actualizado',
+      );
+      Navigator.pop(context);
+    } catch (error, stackTrace) {
+      debugPrint('Error al registrar un consumible: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      toast(context, 'No se pudo registrar el consumible: $error',
+          isError: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: darkAppBar(
+          widget.itemToEdit == null ? 'NUEVO CONSUMIBLE' : 'EDITAR CONSUMIBLE',
+          () => goBack(context),
+        ),
+        backgroundColor: bgBase,
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            formCard(
+              title: widget.itemToEdit == null
+                  ? 'Plantilla de consumible'
+                  : 'Editar consumible',
+              subtitle: widget.itemToEdit == null
+                  ? 'Registra existencias y unidad del insumo.'
+                  : 'Actualiza el nombre, las existencias y la unidad.',
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final nameField = TextField(
+                    key: const ValueKey('consumable_template_name'),
+                    controller: _nameController,
+                    decoration: fieldDecoration(
+                      'Nombre del consumible *',
+                      hint: 'Ej. Boquilla de acero 0.4 mm',
+                    ),
+                  );
+                  final quantityField = TextField(
+                    key: const ValueKey('consumable_template_quantity'),
+                    controller: _quantityController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: fieldDecoration(
+                      'Cantidad *',
+                      hint: 'Ej. 10',
+                    ),
+                  );
+                  final unitField = DropdownButtonFormField<String>(
+                    key: const ValueKey('consumable_template_unit'),
+                    initialValue: _unit,
+                    isExpanded: true,
+                    items: [
+                      ..._units,
+                      if (!_units.contains(_unit)) _unit,
+                    ]
+                        .map((unit) => DropdownMenuItem(
+                              value: unit,
+                              child: Text(unit),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) setState(() => _unit = value);
+                    },
+                    decoration: fieldDecoration('Unidad de inventario *'),
+                  );
+
+                  return Column(
+                    children: [
+                      if (constraints.maxWidth >= 900)
+                        Row(
+                          children: [
+                            Expanded(flex: 5, child: nameField),
+                            const SizedBox(width: 16),
+                            Expanded(flex: 2, child: quantityField),
+                            const SizedBox(width: 16),
+                            Expanded(flex: 3, child: unitField),
+                          ],
+                        )
+                      else ...[
+                        nameField,
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(child: quantityField),
+                            const SizedBox(width: 14),
+                            Expanded(child: unitField),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 72),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ElevatedButton.icon(
+                          key: const ValueKey('save_consumable_template'),
+                          onPressed: _saving ? null : _save,
+                          icon: _saving
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.save_outlined, size: 17),
+                          label: Text(
+                            _saving
+                                ? 'Guardando...'
+                                : widget.itemToEdit == null
+                                    ? 'Guardar consumible'
+                                    : 'Guardar cambios',
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: accentPetrol,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 class AddProductScreen extends StatefulWidget {
   final InventoryViewModel vm;
   final InventoryItem? itemToEdit;
@@ -13818,7 +14243,9 @@ class _AddProductState extends State<AddProductScreen> {
         materialText.text = material;
       }
 
-      finish = edit.finish;
+      finish = InventoryViewModel.defaultFinishes.contains(edit.finish)
+          ? edit.finish
+          : 'Estándar';
       color = edit.color;
       colorHex = edit.colorHex;
       colorText.text = edit.color;

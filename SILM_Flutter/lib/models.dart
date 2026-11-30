@@ -157,6 +157,7 @@ class InventoryItem {
   String colorHex;
   double stockActual;
   double stockInicial;
+  String stockUnit;
   String brand;
   String finish;
   double price;
@@ -178,6 +179,7 @@ class InventoryItem {
     this.colorHex = '#888887',
     required this.stockActual,
     required this.stockInicial,
+    this.stockUnit = 'g',
     this.brand = 'Genérica',
     this.finish = 'Estándar',
     this.price = 0.0,
@@ -194,6 +196,9 @@ class InventoryItem {
   }) : id = id ?? DateTime.now().microsecondsSinceEpoch.toString();
 
   double get costPerGram => stockInicial > 0 ? price / stockInicial : 0.0;
+  bool get isConsumable =>
+      material.trim().toLowerCase() == 'consumible' ||
+      finish.trim().toLowerCase() == 'insumo';
   double get currentEstimatedValue => stockActual * costPerGram;
   double get remainingRatio =>
       stockInicial > 0 ? (stockActual / stockInicial).clamp(0.0, 1.0) : 0.0;
@@ -215,6 +220,7 @@ class InventoryItem {
         'colorHex': colorHex,
         'stockActual': stockActual,
         'stockInicial': stockInicial,
+        'stockUnit': stockUnit,
         'brand': brand,
         'finish': finish,
         'price': price,
@@ -237,6 +243,11 @@ class InventoryItem {
         colorHex: (map['colorHex'] as String?) ?? '#888887',
         stockActual: (map['stockActual'] as num).toDouble(),
         stockInicial: (map['stockInicial'] as num).toDouble(),
+        stockUnit: (map['stockUnit'] as String?) ??
+            ((map['material'] as String).trim().toLowerCase() == 'consumible' ||
+                    (map['finish'] as String?)?.trim().toLowerCase() == 'insumo'
+                ? 'piezas'
+                : 'g'),
         brand: (map['brand'] as String?) ?? 'Genérica',
         finish: (map['finish'] as String?) ?? 'Estándar',
         price: (map['price'] as num?)?.toDouble() ?? 0.0,
@@ -259,6 +270,7 @@ class InventoryItem {
     String? colorHex,
     double? stockActual,
     double? stockInicial,
+    String? stockUnit,
     String? brand,
     String? finish,
     double? price,
@@ -280,6 +292,7 @@ class InventoryItem {
       colorHex: colorHex ?? this.colorHex,
       stockActual: stockActual ?? this.stockActual,
       stockInicial: stockInicial ?? this.stockInicial,
+      stockUnit: stockUnit ?? this.stockUnit,
       brand: brand ?? this.brand,
       finish: finish ?? this.finish,
       price: price ?? this.price,

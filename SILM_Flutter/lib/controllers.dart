@@ -438,6 +438,7 @@ class InventoryViewModel extends ChangeNotifier {
 
   static const List<String> defaultFinishes = [
     'Estándar',
+    'Insumo',
     'Silk (Seda)',
     'Mate',
     'Glitter / Brillante',
@@ -507,6 +508,9 @@ class InventoryViewModel extends ChangeNotifier {
       if (external.notes?.trim().isNotEmpty == true) external.notes!.trim(),
     ];
     final item = InventoryItem(
+      id: external.id.startsWith('demo-')
+          ? 'demo-inventory-${external.id.substring(5)}'
+          : null,
       material: external.material,
       color: external.color,
       colorHex: external.colorHex,
@@ -532,6 +536,67 @@ class InventoryViewModel extends ChangeNotifier {
     await db.insertMaterial(MaterialCatalogItem(item.material));
     await db.insertColor(ColorCatalogItem(item.color, item.colorHex));
     await refresh();
+  }
+
+  Future<void> addConsumableToInventory({
+    required String name,
+    required double quantity,
+    required double cost,
+    String unit = 'piezas',
+    String brand = 'Genérica',
+    String location = 'CMI',
+    String? link,
+    String? notes,
+  }) async {
+    final cleanName = name.trim();
+    final cleanUnit = unit.trim().isEmpty ? 'piezas' : unit.trim();
+    final existing = inventoryItems.where((item) {
+      return item.material.trim().toLowerCase() == 'consumible' &&
+          item.color.trim().toLowerCase() == cleanName.toLowerCase() &&
+          item.stockUnit.trim().toLowerCase() == cleanUnit.toLowerCase();
+    }).toList();
+
+    if (existing.isNotEmpty) {
+      final item = existing.first;
+      item.stockActual = item.stockActual + quantity;
+      item.stockInicial = item.stockInicial + quantity;
+      item.price = item.price + cost;
+      if (brand.trim().isNotEmpty && brand.trim() != 'Genérica') {
+        item.brand = brand.trim();
+      }
+      if (location.trim().isNotEmpty) item.location = location.trim();
+      item.notes = [
+        if (item.notes?.trim().isNotEmpty == true) item.notes!.trim(),
+        if (notes?.trim().isNotEmpty == true) notes!.trim(),
+        if (link?.trim().isNotEmpty == true) 'Enlace: ${link!.trim()}',
+      ].join(' · ');
+      await db.updateItem(item);
+      await refresh();
+      return;
+    }
+
+    await addItem(
+      InventoryItem(
+        material: 'Consumible',
+        color: cleanName,
+        stockActual: quantity,
+        stockInicial: quantity,
+        stockUnit: cleanUnit,
+        brand: brand.trim().isEmpty ? 'Genérica' : brand.trim(),
+        finish: 'Insumo',
+        price: cost,
+        location: location.trim().isEmpty ? 'CMI' : location.trim(),
+        notes: [
+          if (notes?.trim().isNotEmpty == true) notes!.trim(),
+          if (link?.trim().isNotEmpty == true) 'Enlace: ${link!.trim()}',
+        ].join(' · ').isEmpty
+            ? null
+            : [
+                if (notes?.trim().isNotEmpty == true) notes!.trim(),
+                if (link?.trim().isNotEmpty == true) 'Enlace: ${link!.trim()}',
+              ].join(' · '),
+      ),
+    );
   }
 
   Future<void> duplicateItem(InventoryItem item) async {

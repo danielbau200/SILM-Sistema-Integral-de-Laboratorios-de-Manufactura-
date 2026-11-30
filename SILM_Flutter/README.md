@@ -39,5 +39,6 @@ flutter test
 - Inventario por material y color, con alertas de bajo stock, marca de filamento externo, comentarios y retiro conservando el registro.
 - Catálogos técnicos y analítica de producción.
 - Persistencia local y exportación de reportes.
+- Al iniciar se cargan piezas, carretes y materiales externos de demostración con procedencias indicadas; la pantalla de pedidos muestra requisiciones temporales de filamento. Los datos DEMO se limpian al volver a iniciar la app o abrir pedidos; los datos reales se conservan.
 
 Credenciales de demostración: `admin` / `admin123`.

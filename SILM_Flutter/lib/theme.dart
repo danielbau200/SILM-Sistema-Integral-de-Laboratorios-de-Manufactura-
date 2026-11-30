@@ -161,8 +161,10 @@ ThemeData voxelTheme() => ThemeData(
         onError: const Color(0xFFFFFFFF),
         onSurfaceVariant: textSecondary,
         surfaceContainerHighest: surfaceElevated,
-        outline: _isDarkMode ? const Color(0xFF3A3A42) : const Color(0xFFE2E8F0),
-        outlineVariant: _isDarkMode ? const Color(0xFF222226) : const Color(0xFFF1F5F9),
+        outline:
+            _isDarkMode ? const Color(0xFF3A3A42) : const Color(0xFFE2E8F0),
+        outlineVariant:
+            _isDarkMode ? const Color(0xFF222226) : const Color(0xFFF1F5F9),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -324,9 +326,8 @@ Widget formCard({
         color: surfaceCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: _isDarkMode
-              ? Colors.white.withValues(alpha: 0.08)
-              : borderSubtle,
+          color:
+              _isDarkMode ? Colors.white.withValues(alpha: 0.08) : borderSubtle,
           width: 1,
         ),
         boxShadow: [
@@ -733,7 +734,8 @@ class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
             child: Icon(
               widget.icon,
               size: widget.iconSize,
-              color: _hover ? (widget.hoverColor ?? widget.color) : widget.color,
+              color:
+                  _hover ? (widget.hoverColor ?? widget.color) : widget.color,
             ),
           ),
         ),
@@ -884,12 +886,13 @@ class SilmPopupDropdown<T> extends StatelessWidget {
       (o) => o.value == value,
       orElse: () => options.first,
     );
-    final isFiltered =
-        highlightWhenNotDefault && defaultValue != null && value != defaultValue;
+    final isFiltered = highlightWhenNotDefault &&
+        defaultValue != null &&
+        value != defaultValue;
     final accent = activeColor ?? accentPetrol;
 
     return PopupMenuButton<T>(
-      tooltip: tooltip ?? '',
+      tooltip: tooltip ?? selected.label,
       color: surfaceCard,
       elevation: 12,
       shape: RoundedRectangleBorder(
@@ -911,11 +914,8 @@ class SilmPopupDropdown<T> extends StatelessWidget {
               child: Row(
                 children: [
                   if (opt.icon != null) ...[
-                    Icon(
-                      opt.icon,
-                      size: 14,
-                      color: isSel ? accent : textSecondary,
-                    ),
+                    Icon(opt.icon,
+                        size: 14, color: isSel ? accent : textSecondary),
                     const SizedBox(width: 8),
                   ],
                   Expanded(
@@ -930,20 +930,24 @@ class SilmPopupDropdown<T> extends StatelessWidget {
                             fontWeight:
                                 isSel ? FontWeight.w700 : FontWeight.w500,
                             color: isSel ? accent : textPrimary,
-                            fontFamilyFallback: const ['Inter', '-apple-system'],
+                            fontFamilyFallback: const [
+                              'Inter',
+                              '-apple-system'
+                            ],
                           ),
                         ),
-                        if (opt.subtitle != null &&
-                            opt.subtitle!.isNotEmpty) ...[
+                        if (opt.subtitle != null && opt.subtitle!.isNotEmpty)
                           Text(
                             opt.subtitle!,
                             style: TextStyle(
                               fontSize: 10,
                               color: textSecondary,
-                              fontFamilyFallback: const ['Inter', '-apple-system'],
+                              fontFamilyFallback: const [
+                                'Inter',
+                                '-apple-system'
+                              ],
                             ),
                           ),
-                        ],
                       ],
                     ),
                   ),
@@ -967,13 +971,6 @@ class SilmPopupDropdown<T> extends StatelessWidget {
           border: Border.all(
             color: isFiltered ? accent : borderSubtle,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isVoxelDarkMode ? 0.2 : 0.03),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -986,24 +983,21 @@ class SilmPopupDropdown<T> extends StatelessWidget {
               ),
               const SizedBox(width: 7),
             ],
-            if (prefixLabel != null && prefixLabel!.isNotEmpty) ...[
+            if (prefixLabel != null && prefixLabel!.isNotEmpty)
               Text(
                 '$prefixLabel ',
                 style: TextStyle(
                   color: textMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  fontFamilyFallback: const ['Inter', '-apple-system'],
                 ),
               ),
-            ],
             Text(
               selected.label,
               style: TextStyle(
                 color: isFiltered ? accent : textPrimary,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                fontFamilyFallback: const ['Inter', '-apple-system'],
               ),
             ),
             const SizedBox(width: 6),

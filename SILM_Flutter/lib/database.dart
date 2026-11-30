@@ -90,13 +90,16 @@ class AppDatabase {
     await _ensureReady();
     final previousRecords = [..._records];
     final previousInventory = [..._inventory];
+    final previousExternalMaterials = [..._externalMaterials];
     _records.removeWhere(
       (record) => record.projectName?.startsWith('DEMO: ') == true,
     );
     _inventory.removeWhere((item) => item.id.startsWith('demo-'));
+    _externalMaterials.removeWhere((item) => item.id.startsWith('demo-'));
 
     if (_records.length == previousRecords.length &&
-        _inventory.length == previousInventory.length) {
+        _inventory.length == previousInventory.length &&
+        _externalMaterials.length == previousExternalMaterials.length) {
       return;
     }
 
@@ -109,6 +112,389 @@ class AppDatabase {
       _inventory
         ..clear()
         ..addAll(previousInventory);
+      _externalMaterials
+        ..clear()
+        ..addAll(previousExternalMaterials);
+      rethrow;
+    }
+  }
+
+  Future<void> seedTemporaryDemoData() async {
+    await _ensureReady();
+    final now = DateTime.now();
+    final demoConsumables = <InventoryItem>[
+      InventoryItem(
+        id: 'demo-consumable-nozzle',
+        material: 'Consumible',
+        color: 'Boquilla de acero 0.4 mm',
+        stockActual: 4,
+        stockInicial: 6,
+        stockUnit: 'piezas',
+        brand: 'Genérica',
+        finish: 'Insumo',
+        price: 240,
+        location: 'CMI · Gabinete de herramientas',
+        notes: 'DEMO: boquillas de repuesto para impresoras 3D.',
+      ),
+      InventoryItem(
+        id: 'demo-consumable-glue',
+        material: 'Consumible',
+        color: 'Adhesivo para cama',
+        stockActual: 2,
+        stockInicial: 3,
+        stockUnit: 'frascos',
+        brand: 'Genérica',
+        finish: 'Insumo',
+        price: 150,
+        location: 'CMI · Estante de consumibles',
+        notes: 'DEMO: adhesivo para mejorar la adherencia de impresión.',
+      ),
+      InventoryItem(
+        id: 'demo-consumable-blade',
+        material: 'Consumible',
+        color: 'Cuchilla de repuesto',
+        stockActual: 5,
+        stockInicial: 10,
+        stockUnit: 'piezas',
+        brand: 'Genérica',
+        finish: 'Insumo',
+        price: 100,
+        location: 'CMI · Gabinete de herramientas',
+        notes: 'DEMO: cuchillas para mantenimiento y acabado de piezas.',
+      ),
+    ];
+    var demoConsumablesAdded = false;
+    const demoConsumableUnits = {
+      'demo-consumable-nozzle': 'piezas',
+      'demo-consumable-glue': 'frascos',
+      'demo-consumable-blade': 'piezas',
+    };
+    for (final item in _inventory) {
+      final expectedUnit = demoConsumableUnits[item.id];
+      if (expectedUnit != null &&
+          item.stockUnit != expectedUnit &&
+          (item.stockUnit == 'g' || item.stockUnit == 'piezas')) {
+        item.stockUnit = expectedUnit;
+        demoConsumablesAdded = true;
+      }
+    }
+    final hasExistingDemoData = _records.any(
+          (record) => record.projectName?.startsWith('DEMO: ') == true,
+        ) ||
+        _inventory.any((item) => item.id.startsWith('demo-')) ||
+        _externalMaterials.any((item) => item.id.startsWith('demo-'));
+    if (hasExistingDemoData) {
+      for (final consumable in demoConsumables) {
+        if (!_inventory.any((item) => item.id == consumable.id)) {
+          _inventory.add(consumable);
+          demoConsumablesAdded = true;
+        }
+      }
+      if (demoConsumablesAdded) {
+        await _save();
+      }
+      return;
+    }
+    final demoInventory = [
+      ...demoConsumables,
+      InventoryItem(
+        id: 'demo-pla-white',
+        material: 'PLA',
+        color: 'Blanco',
+        colorHex: '#FFFFFF',
+        stockActual: 720,
+        stockInicial: 1000,
+        brand: 'eSun',
+        finish: 'Estándar',
+        price: 320,
+        tareWeight: 220,
+        tempNozzle: 210,
+        tempBed: 60,
+        location: 'CMI · Estante A1',
+        notes: 'DEMO: compra de muestra a proveedor local.',
+      ),
+      InventoryItem(
+        id: 'demo-petg-blue',
+        material: 'PETG',
+        color: 'Azul',
+        colorHex: '#1E88E5',
+        stockActual: 415,
+        stockInicial: 1000,
+        brand: 'Polymaker',
+        finish: 'Transparente',
+        price: 410,
+        tareWeight: 230,
+        tempNozzle: 240,
+        tempBed: 80,
+        location: 'CMI · Estante A2',
+        notes: 'DEMO: adquirido para prototipos resistentes.',
+      ),
+      InventoryItem(
+        id: 'demo-abs-black',
+        material: 'ABS',
+        color: 'Negro',
+        colorHex: '#111111',
+        stockActual: 180,
+        stockInicial: 750,
+        brand: 'Creality',
+        finish: 'Estándar',
+        price: 360,
+        tareWeight: 210,
+        tempNozzle: 250,
+        tempBed: 100,
+        location: 'CMI · Gabinete cerrado',
+        notes: 'DEMO: compra institucional; carrete abierto.',
+        enUso: true,
+      ),
+      InventoryItem(
+        id: 'demo-tpu-red',
+        material: 'TPU',
+        color: 'Rojo',
+        colorHex: '#E53935',
+        stockActual: 890,
+        stockInicial: 1000,
+        brand: 'Sunlu',
+        finish: 'Estándar',
+        price: 520,
+        tareWeight: 240,
+        tempNozzle: 225,
+        tempBed: 50,
+        location: 'CMI · Estante B1',
+        notes: 'DEMO: compra de muestra para piezas flexibles.',
+      ),
+      InventoryItem(
+        id: 'demo-asa-gray',
+        material: 'ASA',
+        color: 'Gris',
+        colorHex: '#808080',
+        stockActual: 95,
+        stockInicial: 1000,
+        brand: 'Bambu Lab',
+        finish: 'Mate',
+        price: 590,
+        tareWeight: 250,
+        tempNozzle: 260,
+        tempBed: 100,
+        location: 'CMI · Estante B2',
+        notes: 'DEMO: muestra de proveedor; existencia baja.',
+        enUso: true,
+      ),
+      InventoryItem(
+        id: 'demo-external-inventory-pla',
+        material: 'PLA',
+        color: 'Beige',
+        colorHex: '#D7C4A3',
+        stockActual: 630,
+        stockInicial: 1000,
+        brand: 'Hatchbox',
+        finish: 'Mate',
+        price: 0,
+        tareWeight: 230,
+        tempNozzle: 210,
+        tempBed: 60,
+        location: 'CMI · Estante externo A',
+        notes: 'DEMO: préstamo temporal del equipo de robótica.',
+        externalOwner: 'Equipo de robótica',
+        enUso: true,
+        isExternal: true,
+      ),
+      InventoryItem(
+        id: 'demo-external-inventory-petg',
+        material: 'PETG',
+        color: 'Verde',
+        colorHex: '#43A047',
+        stockActual: 450,
+        stockInicial: 750,
+        brand: 'Prusament',
+        finish: 'Estándar',
+        price: 0,
+        tareWeight: 220,
+        tempNozzle: 245,
+        tempBed: 85,
+        location: 'CMI · Estante externo B',
+        notes:
+            'DEMO: carrete aportado temporalmente por la docente Ana Torres.',
+        externalOwner: 'Docente Ana Torres',
+        enUso: true,
+        isExternal: true,
+      ),
+    ];
+
+    final demoExternalMaterials = [
+      ExternalMaterial(
+        id: 'demo-external-pla',
+        material: 'PLA',
+        color: 'Naranja',
+        colorHex: '#FB8C00',
+        brand: 'Overture',
+        grams: 360,
+        initialGrams: 1000,
+        finish: 'Silk (Seda)',
+        price: 390,
+        tempNozzle: 215,
+        tempBed: 60,
+        source: 'Préstamo de taller de robótica',
+        notes: 'DEMO: pertenece al equipo estudiantil; no agregar al stock.',
+        createdAt:
+            now.subtract(const Duration(hours: 5)).millisecondsSinceEpoch,
+      ),
+      ExternalMaterial(
+        id: 'demo-external-petg',
+        material: 'PETG',
+        color: 'Verde',
+        colorHex: '#43A047',
+        brand: 'Prusament',
+        grams: 540,
+        initialGrams: 750,
+        finish: 'Estándar',
+        price: 480,
+        tempNozzle: 245,
+        tempBed: 85,
+        enUso: true,
+        source: 'Aportación temporal de docente',
+        notes: 'DEMO: material externo resguardado por su propietario.',
+        createdAt: now.subtract(const Duration(days: 1)).millisecondsSinceEpoch,
+        status: ExternalMaterialStatus.keptOutside,
+      ),
+    ];
+
+    final demoRecords = [
+      PrintRecord(
+        pieceType: 'Engrane helicoidal',
+        figureCategory: 'Prototipo',
+        date: now.subtract(const Duration(days: 2)).millisecondsSinceEpoch,
+        materials: [
+          MaterialData(
+            type: 'PETG',
+            grams: 38,
+            color: 0xFF1E88E5,
+            colorName: 'Azul',
+            brand: 'Polymaker',
+          ),
+        ],
+        cantidad: 3,
+        requesterType: 'Estudiante',
+        requesterName: 'María López',
+        requesterId: 'DEMO-2401',
+        printerName: 'Bambu Lab P1S',
+        printTime: '2h 18m',
+        projectName: 'DEMO: Transmisión didáctica',
+        notes: 'Pieza de prueba para ensamble mecánico.',
+      ),
+      PrintRecord(
+        pieceType: 'Carcasa para sensor',
+        figureCategory: 'Electrónica',
+        date: now.subtract(const Duration(days: 5)).millisecondsSinceEpoch,
+        materials: [
+          MaterialData(
+            type: 'PLA',
+            grams: 46,
+            color: 0xFFFFFFFF,
+            colorName: 'Blanco',
+            brand: 'eSun',
+          ),
+          MaterialData(
+            type: 'TPU',
+            grams: 8,
+            color: 0xFFE53935,
+            colorName: 'Rojo',
+            brand: 'Sunlu',
+            combine: false,
+          ),
+        ],
+        cantidad: 2,
+        hasMaterialCombination: true,
+        requesterType: 'Docente',
+        requesterName: 'Carlos Ruiz',
+        requesterId: 'DEMO-EMP-18',
+        printerName: 'Prusa MK4',
+        printTime: '3h 42m',
+        projectName: 'DEMO: Instrumentación de laboratorio',
+        notes: 'Carcasa rígida con aislante flexible.',
+      ),
+      PrintRecord(
+        pieceType: 'Soporte angular',
+        figureCategory: 'Refacción',
+        date: now.subtract(const Duration(days: 9)).millisecondsSinceEpoch,
+        materials: [
+          MaterialData(
+            type: 'ABS',
+            grams: 72,
+            color: 0xFF111111,
+            colorName: 'Negro',
+            brand: 'Creality',
+          ),
+        ],
+        requesterType: 'Otro',
+        customRequesterType: 'Mantenimiento',
+        requesterName: 'Área de mantenimiento',
+        requesterId: 'DEMO-MANT-02',
+        printerName: 'Creality K1',
+        printTime: '4h 05m',
+        projectName: 'DEMO: Reparación de equipo',
+      ),
+      PrintRecord(
+        pieceType: 'Articulación flexible',
+        figureCategory: 'Educativo',
+        date: now.subtract(const Duration(days: 15)).millisecondsSinceEpoch,
+        materials: [
+          MaterialData(
+            type: 'TPU',
+            grams: 24,
+            color: 0xFFE53935,
+            colorName: 'Rojo',
+            brand: 'Sunlu',
+          ),
+        ],
+        cantidad: 4,
+        requesterType: 'Estudiante',
+        requesterName: 'Diego Pérez',
+        requesterId: 'DEMO-2408',
+        printerName: 'Bambu Lab A1',
+        printTime: '5h 20m',
+        projectName: 'DEMO: Práctica de materiales flexibles',
+      ),
+      PrintRecord(
+        pieceType: 'Cubierta para exterior',
+        figureCategory: 'Prototipo',
+        date: now.subtract(const Duration(days: 22)).millisecondsSinceEpoch,
+        materials: [
+          MaterialData(
+            type: 'ASA',
+            grams: 95,
+            color: 0xFF808080,
+            colorName: 'Gris',
+            brand: 'Bambu Lab',
+            finish: 'Mate',
+          ),
+        ],
+        requesterType: 'Docente',
+        requesterName: 'Ana Torres',
+        requesterId: 'DEMO-EMP-07',
+        printerName: 'Bambu Lab X1 Carbon',
+        printTime: '6h 12m',
+        projectName: 'DEMO: Protección para sensor ambiental',
+        notes: 'Muestra para validar resistencia a la intemperie.',
+      ),
+    ];
+
+    final previousNextRecordId = _nextRecordId;
+    for (final record in demoRecords) {
+      record.id = _nextRecordId++;
+    }
+    _inventory.addAll(demoInventory);
+    _externalMaterials.addAll(demoExternalMaterials);
+    _records.addAll(demoRecords);
+
+    try {
+      await _save();
+    } catch (_) {
+      _inventory.removeWhere((item) => item.id.startsWith('demo-'));
+      _externalMaterials.removeWhere((item) => item.id.startsWith('demo-'));
+      _records.removeWhere(
+        (record) => record.projectName?.startsWith('DEMO: ') == true,
+      );
+      _nextRecordId = previousNextRecordId;
       rethrow;
     }
   }

@@ -7,7 +7,9 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppDatabase().removeDemoDataIfPresent();
+  final database = AppDatabase();
+  await database.removeDemoDataIfPresent();
+  await database.seedTemporaryDemoData();
   runApp(const SILMApp());
 }
 
