@@ -87,7 +87,7 @@ void main() {
     );
   });
 
-  testWidgets('Inventory offers and opens the external materials tray',
+  testWidgets('Inventory does not show the external materials button',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1600, 1000);
@@ -102,13 +102,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Material externo'), findsOneWidget);
-    await tester.tap(find.text('Material externo'));
-    await tester.pumpAndSettle();
-    expect(find.text('Registrar Material Externo'), findsOneWidget);
-    expect(find.text('1. IDENTIFICACIÓN DEL MATERIAL'), findsOneWidget);
-    await tester.tap(find.textContaining('Bandeja ('));
-    await tester.pumpAndSettle();
-    expect(find.text('Bandeja de material externo'), findsOneWidget);
+    expect(find.text('Material externo'), findsNothing);
+    expect(find.text('Bandeja externa'), findsNothing);
   });
 }

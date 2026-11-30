@@ -86,6 +86,33 @@ class AppDatabase {
     return [..._records]..sort((a, b) => b.date.compareTo(a.date));
   }
 
+  Future<void> removeDemoDataIfPresent() async {
+    await _ensureReady();
+    final previousRecords = [..._records];
+    final previousInventory = [..._inventory];
+    _records.removeWhere(
+      (record) => record.projectName?.startsWith('DEMO: ') == true,
+    );
+    _inventory.removeWhere((item) => item.id.startsWith('demo-'));
+
+    if (_records.length == previousRecords.length &&
+        _inventory.length == previousInventory.length) {
+      return;
+    }
+
+    try {
+      await _save();
+    } catch (_) {
+      _records
+        ..clear()
+        ..addAll(previousRecords);
+      _inventory
+        ..clear()
+        ..addAll(previousInventory);
+      rethrow;
+    }
+  }
+
   Future<int> insertRecord(PrintRecord record) async {
     await _ensureReady();
     record.id = _nextRecordId++;
@@ -132,9 +159,11 @@ class AppDatabase {
     return 1;
   }
 
-  Future<List<InventoryItem>> inventory() async {
+  Future<List<InventoryItem>> inventory({bool includeRetired = false}) async {
     await _ensureReady();
-    return [..._inventory];
+    return includeRetired
+        ? [..._inventory]
+        : _inventory.where((item) => !item.isRetired).toList();
   }
 
   Future<List<ExternalMaterial>> externalMaterials() async {
@@ -232,6 +261,27 @@ class AppDatabase {
   }
 
   Future<void> updateItem(InventoryItem item) => insertItem(item);
+
+  Future<void> retireExternalItem(String id) async {
+    await _ensureReady();
+    final index = _inventory.indexWhere((item) => item.id == id);
+    if (index < 0) throw StateError('El carrete externo ya no existe.');
+
+    final previous = _inventory[index];
+    if (!previous.isExternal) {
+      throw StateError(
+          'Solo se pueden retirar carretes marcados como externos.');
+    }
+    if (previous.isRetired) return;
+
+    _inventory[index] = previous.copyWith(isRetired: true);
+    try {
+      await _save();
+    } catch (_) {
+      _inventory[index] = previous;
+      rethrow;
+    }
+  }
 
   Future<void> deleteItem(InventoryItem item) async {
     await _ensureReady();

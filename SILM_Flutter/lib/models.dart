@@ -166,7 +166,10 @@ class InventoryItem {
   int? tempBed;
   String? location;
   String? notes;
+  String externalOwner;
   bool enUso;
+  bool isExternal;
+  bool isRetired;
 
   InventoryItem({
     String? id,
@@ -184,7 +187,10 @@ class InventoryItem {
     this.tempBed,
     this.location,
     this.notes,
+    this.externalOwner = '',
     this.enUso = false,
+    this.isExternal = false,
+    this.isRetired = false,
   }) : id = id ?? DateTime.now().microsecondsSinceEpoch.toString();
 
   double get costPerGram => stockInicial > 0 ? price / stockInicial : 0.0;
@@ -218,7 +224,10 @@ class InventoryItem {
         'tempBed': tempBed,
         'location': location,
         'notes': notes,
+        'externalOwner': externalOwner,
         'enUso': enUso ? 1 : 0,
+        'isExternal': isExternal,
+        'isRetired': isRetired,
       };
 
   factory InventoryItem.fromMap(Map<String, dynamic> map) => InventoryItem(
@@ -237,7 +246,10 @@ class InventoryItem {
         tempBed: (map['tempBed'] as num?)?.toInt(),
         location: map['location'] as String?,
         notes: map['notes'] as String?,
+        externalOwner: (map['externalOwner'] as String?) ?? '',
         enUso: map['enUso'] == 1 || map['enUso'] == true,
+        isExternal: map['isExternal'] == 1 || map['isExternal'] == true,
+        isRetired: map['isRetired'] == 1 || map['isRetired'] == true,
       );
 
   InventoryItem copyWith({
@@ -256,7 +268,10 @@ class InventoryItem {
     int? tempBed,
     String? location,
     String? notes,
+    String? externalOwner,
     bool? enUso,
+    bool? isExternal,
+    bool? isRetired,
   }) {
     return InventoryItem(
       id: id ?? this.id,
@@ -274,7 +289,10 @@ class InventoryItem {
       tempBed: tempBed ?? this.tempBed,
       location: location ?? this.location,
       notes: notes ?? this.notes,
+      externalOwner: externalOwner ?? this.externalOwner,
       enUso: enUso ?? this.enUso,
+      isExternal: isExternal ?? this.isExternal,
+      isRetired: isRetired ?? this.isRetired,
     );
   }
 }

@@ -553,4 +553,9 @@ class InventoryViewModel extends ChangeNotifier {
     await db.deleteItem(item);
     await refresh();
   }
+
+  Future<void> retireExternalItem(InventoryItem item) async {
+    await db.retireExternalItem(item.id);
+    await refresh();
+  }
 }

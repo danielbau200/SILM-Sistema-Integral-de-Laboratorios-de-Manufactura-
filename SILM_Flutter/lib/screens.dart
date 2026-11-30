@@ -6162,6 +6162,7 @@ class _FormState extends State<PrintFormScreen> {
                 ...inventoryVm.inventoryItems.map((item) {
                   final statusText = item.isEnUso ? 'En uso' : 'Sellado';
                   final locText = item.effectiveLocation;
+                  final externalText = item.isExternal ? ' • EXTERNO' : '';
                   return DropdownMenuItem<String?>(
                     value: item.id,
                     child: Row(
@@ -6170,7 +6171,7 @@ class _FormState extends State<PrintFormScreen> {
                         colorSwatchCircle(parseHex(item.colorHex), size: 9),
                         const SizedBox(width: 8),
                         Text(
-                          '${item.material} ${item.color} (${item.brand}) • ${item.stockActual.toInt()}g • $locText • $statusText',
+                          '${item.material} ${item.color} (${item.brand}) • ${item.stockActual.toInt()}g • $locText • $statusText$externalText',
                           style: const TextStyle(fontSize: 12),
                         ),
                       ],
@@ -11837,6 +11838,19 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                                       ],
                                     ),
                                   ),
+                                  if (item.isExternal)
+                                    const PopupMenuItem(
+                                      value: 'retire_external',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.outbox_outlined,
+                                              size: 15, color: semanticWarning),
+                                          SizedBox(width: 8),
+                                          Text('Retirar del inventario',
+                                              style: TextStyle(fontSize: 12)),
+                                        ],
+                                      ),
+                                    ),
                                   const PopupMenuItem(
                                     value: 'delete',
                                     child: Row(
@@ -11963,6 +11977,27 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                           isDepleted: depleted,
                           isDarkMode: widget.isDarkMode,
                         ),
+                        if (item.isExternal)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: semanticWarning.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(
+                                color: semanticWarning.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: const Text(
+                              'EXTERNO',
+                              style: TextStyle(
+                                color: semanticWarning,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        const Spacer(),
                         if (item.effectiveLocation.trim().isNotEmpty)
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -12128,15 +12163,42 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        item.color,
-                        style: TextStyle(
-                          color: widget.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          fontFamily: '-apple-system',
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.color,
+                              style: TextStyle(
+                                color: widget.textPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                fontFamily: '-apple-system',
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (item.isExternal) ...[
+                            const SizedBox(width: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 2),
+                              decoration: BoxDecoration(
+                                color:
+                                    widget.accentPetrol.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'EXT',
+                                style: TextStyle(
+                                  color: widget.accentPetrol,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: '-apple-system',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ],
@@ -12318,6 +12380,19 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                         ],
                       ),
                     ),
+                    if (item.isExternal)
+                      const PopupMenuItem(
+                        value: 'retire_external',
+                        child: Row(
+                          children: [
+                            Icon(Icons.outbox_outlined,
+                                size: 15, color: semanticWarning),
+                            SizedBox(width: 8),
+                            Text('Retirar del inventario',
+                                style: TextStyle(fontSize: 12)),
+                          ],
+                        ),
+                      ),
                     const PopupMenuItem(
                       value: 'delete',
                       child: Row(
@@ -12604,20 +12679,6 @@ class _InventoryState extends State<InventoryScreen> {
     }
   }
 
-  Future<void> _openExternalMaterialForm() async {
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AddProductScreen(vm: vm, isExternal: true),
-      ),
-    );
-    if (!mounted || saved != true) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => _ExternalMaterialsDialog(vm: vm),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: vm,
@@ -12718,32 +12779,6 @@ class _InventoryState extends State<InventoryScreen> {
                       backgroundColor: accentPetrol,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: OutlinedButton.icon(
-                    onPressed: _openExternalMaterialForm,
-                    icon: const Icon(Icons.inventory_2_outlined,
-                        size: 16, color: accentPetrol),
-                    label: const Text(
-                      'Material externo',
-                      style: TextStyle(
-                        color: accentPetrol,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 0),
-                      side: const BorderSide(color: accentPetrol),
-                      foregroundColor: accentPetrol,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -13148,6 +13183,8 @@ class _InventoryState extends State<InventoryScreen> {
       toast(context, 'Carrete duplicado con éxito');
     } else if (val == 'delete') {
       _confirmDeleteItem(item);
+    } else if (val == 'retire_external') {
+      await _confirmRetireExternalItem(item);
     }
   }
 
@@ -13356,6 +13393,15 @@ class _InventoryState extends State<InventoryScreen> {
                     'Color: ${item.color} · Capacidad inicial: ${item.stockInicial.toInt()} g',
                     style: TextStyle(color: textSecondary, fontSize: 12),
                   ),
+                  if (item.notes?.trim().isNotEmpty == true) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Comentarios: ${item.notes!.trim()}',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: textSecondary, fontSize: 12),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(3),
@@ -13631,261 +13677,47 @@ class _InventoryState extends State<InventoryScreen> {
       ),
     );
   }
-}
 
-class _ExternalMaterialsDialog extends StatefulWidget {
-  final InventoryViewModel vm;
-
-  const _ExternalMaterialsDialog({required this.vm});
-
-  @override
-  State<_ExternalMaterialsDialog> createState() =>
-      _ExternalMaterialsDialogState();
-}
-
-class _ExternalMaterialsDialogState extends State<_ExternalMaterialsDialog> {
-  String? _busyId;
-
-  Future<void> _openForm() async {
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AddProductScreen(vm: widget.vm, isExternal: true),
-      ),
-    );
-    if (saved == true && mounted) setState(() {});
-  }
-
-  Future<void> _runAction(
-    ExternalMaterial item,
-    Future<void> Function(ExternalMaterial) action,
-    String successMessage,
-  ) async {
-    if (_busyId != null) return;
-    setState(() => _busyId = item.id);
-    try {
-      await action(item);
-      if (mounted) toast(context, successMessage);
-    } catch (error) {
-      if (mounted) {
-        toast(context, 'No se pudo actualizar el material: $error',
-            isError: true);
-      }
-    } finally {
-      if (mounted) setState(() => _busyId = null);
-    }
-  }
-
-  Future<void> _confirmDiscard(ExternalMaterial item) async {
-    final discard = await showDialog<bool>(
+  Future<void> _confirmRetireExternalItem(InventoryItem item) async {
+    final shouldRetire = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         backgroundColor: surfaceCard,
-        title: Text('Descartar material', style: TextStyle(color: textPrimary)),
+        title: Text(
+          'Retirar material externo',
+          style: TextStyle(color: textPrimary),
+        ),
         content: Text(
-          'Se eliminará ${item.material} ${item.color} (${item.grams.toStringAsFixed(1)} g) de la bandeja externa.',
+          'Se ocultará "${item.brand} - ${item.material} (${item.color})" del inventario activo. Sus comentarios e historial se conservarán.',
           style: TextStyle(color: textSecondary),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text('Cancelar', style: TextStyle(color: textSecondary)),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Descartar',
-                style: TextStyle(color: semanticDanger)),
-          ),
-        ],
-      ),
-    );
-    if (discard != true) return;
-    await _runAction(
-      item,
-      widget.vm.discardExternalMaterial,
-      'Material descartado.',
-    );
-  }
-
-  Widget _buildItem(ExternalMaterial item) {
-    final isBusy = _busyId == item.id;
-    final isOutside = item.status == ExternalMaterialStatus.keptOutside;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: surfaceElevated,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              colorSwatchCircle(parseHex(item.colorHex), size: 12),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${item.material} ${item.color} · ${item.grams.toStringAsFixed(1)} g de ${item.initialGrams.toStringAsFixed(1)} g',
-                  style: TextStyle(
-                    color: textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                isOutside ? 'FUERA DEL INVENTARIO' : 'PENDIENTE',
-                style: TextStyle(
-                  color: isOutside ? accentPetrol : semanticWarning,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            [
-              item.brand,
-              if (item.source?.trim().isNotEmpty == true)
-                'Procedencia: ${item.source!.trim()}',
-              if (item.notes?.trim().isNotEmpty == true) item.notes!.trim(),
-            ].join(' · '),
-            style: TextStyle(color: textSecondary, fontSize: 11),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              TextButton.icon(
-                onPressed: isBusy
-                    ? null
-                    : () => _runAction(
-                          item,
-                          widget.vm.addExternalMaterialToInventory,
-                          'Material agregado al inventario.',
-                        ),
-                icon: const Icon(Icons.add_box_outlined, size: 15),
-                label: const Text('Agregar al inventario'),
-              ),
-              if (!isOutside)
-                TextButton.icon(
-                  onPressed: isBusy
-                      ? null
-                      : () => _runAction(
-                            item,
-                            widget.vm.keepExternalMaterialOutside,
-                            'Material conservado fuera del inventario.',
-                          ),
-                  icon: const Icon(Icons.archive_outlined, size: 15),
-                  label: const Text('Conservar fuera'),
-                ),
-              TextButton.icon(
-                onPressed: isBusy ? null : () => _confirmDiscard(item),
-                icon: const Icon(Icons.delete_outline,
-                    size: 15, color: semanticDanger),
-                label: const Text('Descartar',
-                    style: TextStyle(color: semanticDanger)),
-              ),
-            ],
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: semanticWarning,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Retirar'),
           ),
         ],
       ),
     );
-  }
+    if (shouldRetire != true || !mounted) return;
 
-  @override
-  Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.sizeOf(context).height;
-    return Dialog(
-      backgroundColor: surfaceCard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: borderSubtle),
-      ),
-      child: SizedBox(
-        width: 760,
-        height: math.min(720.0, screenHeight * 0.88),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.inventory_2_outlined,
-                      color: accentPetrol, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Bandeja de material externo',
-                      style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.close, color: textSecondary),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Registra el material aquí para decidir después si pasa al inventario, se conserva fuera o se descarta.',
-                style: TextStyle(color: textSecondary, fontSize: 12),
-              ),
-              const SizedBox(height: 14),
-              Align(
-                alignment: Alignment.centerRight,
-                child: ElevatedButton.icon(
-                  onPressed: _openForm,
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Registrar material externo'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: accentPetrol,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ),
-              const Divider(height: 22),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'Materiales registrados (${widget.vm.externalMaterials.length})',
-                  style: TextStyle(
-                    color: textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: widget.vm.externalMaterials.isEmpty
-                    ? Center(
-                        child: Text(
-                          'La bandeja externa está vacía.',
-                          style: TextStyle(color: textMuted, fontSize: 12),
-                        ),
-                      )
-                    : ListView(
-                        children: widget.vm.externalMaterials
-                            .map(_buildItem)
-                            .toList(),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    try {
+      await vm.retireExternalItem(item);
+      if (!mounted) return;
+      toast(context, 'Material externo retirado; se conservó su registro.');
+    } catch (error) {
+      if (!mounted) return;
+      toast(context, 'No se pudo retirar el material externo: $error',
+          isError: true);
+    }
   }
 }
 
@@ -13895,12 +13727,10 @@ class _ExternalMaterialsDialogState extends State<_ExternalMaterialsDialog> {
 class AddProductScreen extends StatefulWidget {
   final InventoryViewModel vm;
   final InventoryItem? itemToEdit;
-  final bool isExternal;
   const AddProductScreen({
     super.key,
     required this.vm,
     this.itemToEdit,
-    this.isExternal = false,
   });
 
   @override
@@ -13941,7 +13771,9 @@ class _AddProductState extends State<AddProductScreen> {
   final bedTempText = TextEditingController();
   final locationText = TextEditingController(text: 'CMI');
   final notesText = TextEditingController();
+  final externalOwnerText = TextEditingController();
   bool enUso = false;
+  bool isExternal = false;
 
   bool _saving = false;
 
@@ -13972,6 +13804,8 @@ class _AddProductState extends State<AddProductScreen> {
     final edit = widget.itemToEdit;
     if (edit != null) {
       enUso = edit.isEnUso;
+      isExternal = edit.isExternal;
+      externalOwnerText.text = edit.externalOwner;
       brand = edit.brand;
       if (!widget.vm.allBrands.contains(brand)) {
         customBrand = true;
@@ -14010,7 +13844,7 @@ class _AddProductState extends State<AddProductScreen> {
         notesText.text = edit.notes!;
       }
     } else {
-      locationText.text = widget.isExternal ? '' : 'CMI';
+      locationText.text = 'CMI';
       enUso = false;
       if (widget.vm.colorCatalog.isNotEmpty) {
         color = widget.vm.colorCatalog.first.nombre;
@@ -14035,6 +13869,7 @@ class _AddProductState extends State<AddProductScreen> {
     bedTempText.dispose();
     locationText.dispose();
     notesText.dispose();
+    externalOwnerText.dispose();
     super.dispose();
   }
 
@@ -14044,29 +13879,8 @@ class _AddProductState extends State<AddProductScreen> {
 
     return Scaffold(
       appBar: darkAppBar(
-        isEditing
-            ? 'EDITAR CARRETE'
-            : widget.isExternal
-                ? 'REGISTRAR MATERIAL EXTERNO'
-                : 'AGREGAR CARRETE / MATERIAL',
+        isEditing ? 'EDITAR CARRETE' : 'AGREGAR CARRETE / MATERIAL',
         () => goBack(context),
-        actions: widget.isExternal
-            ? [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: TextButton.icon(
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => _ExternalMaterialsDialog(vm: widget.vm),
-                    ),
-                    icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                    label: Text(
-                      'Bandeja (${widget.vm.externalMaterials.length})',
-                    ),
-                  ),
-                ),
-              ]
-            : const [],
       ),
       backgroundColor: bgBase,
       body: ListView(
@@ -14538,21 +14352,64 @@ class _AddProductState extends State<AddProductScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 16),
           // Ubicación y Estado en Taller
           formCard(
-            title: widget.isExternal
-                ? 'Estado y Procedencia del Material'
-                : 'Ubicación y Estado en Taller',
-            subtitle: widget.isExternal
-                ? 'Condición al recibirlo y origen antes de decidir su destino'
-                : 'Ubicación física en laboratorio y si el carrete está sellado o en uso',
+            title: 'Ubicación y Estado en Taller',
+            subtitle:
+                'Ubicación física en laboratorio y si el carrete está sellado o en uso',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Material externo',
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          if (isExternal) ...[
+                            const SizedBox(height: 5),
+                            TextField(
+                              key: const ValueKey(
+                                  'inventory_external_owner_field'),
+                              controller: externalOwnerText,
+                              textCapitalization: TextCapitalization.words,
+                              style:
+                                  TextStyle(color: textPrimary, fontSize: 13),
+                              decoration: fieldDecoration(
+                                'Propietario del filamento',
+                                hint: 'Nombre de la persona o equipo',
+                                prefix: const Icon(
+                                  Icons.person_outline_rounded,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      key: const ValueKey('inventory_external_switch'),
+                      value: isExternal,
+                      activeTrackColor: accentPetrol,
+                      onChanged: (value) => setState(() => isExternal = value),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Text(
-                  widget.isExternal
-                      ? 'Condición del material recibido:'
-                      : 'Estado del carrete:',
+                  'Estado del carrete:',
                   style: TextStyle(
                     color: textSecondary,
                     fontSize: 11,
@@ -14612,65 +14469,87 @@ class _AddProductState extends State<AddProductScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                if (!widget.isExternal) ...[
-                  Text(
-                    'Ubicación física en laboratorio / taller:',
-                    style: TextStyle(
-                      color: textSecondary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+                Text(
+                  'Ubicación física en laboratorio / taller:',
+                  style: TextStyle(
+                    color: textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      'CMI',
-                      'Lab 3D',
-                      'Mesa Impresión',
-                      'Armario A',
-                      'Almacén'
-                    ].map((loc) {
-                      return ActionChip(
-                        label: Text(loc),
-                        labelStyle: TextStyle(
-                          color: textPrimary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        backgroundColor: surfaceElevated,
-                        side: BorderSide(color: borderSubtle),
-                        onPressed: () {
-                          setState(() => locationText.text = loc);
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 8),
-                ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    'CMI',
+                    'Lab 3D',
+                    'Mesa Impresión',
+                    'Armario A',
+                    'Almacén'
+                  ].map((loc) {
+                    return ActionChip(
+                      label: Text(loc),
+                      labelStyle: TextStyle(
+                        color: textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      backgroundColor: surfaceElevated,
+                      side: BorderSide(color: borderSubtle),
+                      onPressed: () {
+                        setState(() => locationText.text = loc);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 8),
                 SizedBox(
                   width: 320,
                   child: TextField(
                     controller: locationText,
                     style: TextStyle(color: textPrimary, fontSize: 13),
                     decoration: fieldDecoration(
-                      widget.isExternal
-                          ? 'Procedencia externa (opcional)'
-                          : 'Ubicación (ej: CMI)',
-                      hint: widget.isExternal
-                          ? 'Ej: estudiante, docente, empresa...'
-                          : 'Ej: CMI, Estante 2...',
-                      prefix: Icon(
-                          widget.isExternal
-                              ? Icons.person_outline
-                              : Icons.place_outlined,
-                          size: 16,
-                          color: textSecondary),
+                      'Ubicación (ej: CMI)',
+                      hint: 'Ej: CMI, Estante 2...',
+                      prefix: Icon(Icons.place_outlined,
+                          size: 16, color: textSecondary),
                     ),
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          formCard(
+            title: 'Comentarios y observaciones',
+            subtitle: 'Notas adicionales sobre la procedencia o condición',
+            child: TextField(
+              key: const ValueKey('inventory_comments_field'),
+              controller: notesText,
+              minLines: 3,
+              maxLines: 5,
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
+              style: TextStyle(color: textPrimary, fontSize: 13),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: surfaceElevated,
+                contentPadding: const EdgeInsets.all(14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderSubtle),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderSubtle),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: accentPetrol, width: 1.5),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 24),
@@ -14679,9 +14558,7 @@ class _AddProductState extends State<AddProductScreen> {
           techButton(
             isEditing
                 ? 'ACTUALIZAR FICHA DE CARRETE'
-                : widget.isExternal
-                    ? 'GUARDAR MATERIAL EN BANDEJA EXTERNA'
-                    : 'GUARDAR CARRETE EN INVENTARIO',
+                : 'GUARDAR CARRETE EN INVENTARIO',
             _save,
             icon: Icons.save_outlined,
             height: 48,
@@ -14711,6 +14588,7 @@ class _AddProductState extends State<AddProductScreen> {
     final location =
         locationText.text.trim().isEmpty ? null : locationText.text.trim();
     final notes = notesText.text.trim().isEmpty ? null : notesText.text.trim();
+    final externalOwner = isExternal ? externalOwnerText.text.trim() : '';
 
     if (finalBrand.isEmpty) {
       toast(context, 'La marca es obligatoria', isError: true);
@@ -14731,40 +14609,6 @@ class _AddProductState extends State<AddProductScreen> {
 
     setState(() => _saving = true);
     try {
-      if (widget.isExternal && widget.itemToEdit == null) {
-        try {
-          await widget.vm.addExternalMaterial(
-            ExternalMaterial(
-              brand: finalBrand,
-              material: finalMaterial,
-              finish: finish,
-              color: finalColor,
-              colorHex: colorHex,
-              initialGrams: initialGrams,
-              grams: currentGrams,
-              tareWeight: tare,
-              price: price,
-              diameter: diameter,
-              tempNozzle: nozzle,
-              tempBed: bed,
-              source: location,
-              notes: notes,
-              enUso: enUso,
-            ),
-          );
-        } catch (error) {
-          if (mounted) {
-            toast(context, 'No se pudo guardar el material externo: $error',
-                isError: true);
-          }
-          return;
-        }
-        if (!mounted) return;
-        toast(context, 'Material externo guardado en la bandeja');
-        Navigator.pop(context, true);
-        return;
-      }
-
       if (widget.itemToEdit != null) {
         final updated = widget.itemToEdit!.copyWith(
           brand: finalBrand,
@@ -14781,7 +14625,9 @@ class _AddProductState extends State<AddProductScreen> {
           tempBed: bed,
           location: location ?? 'CMI',
           notes: notes,
+          externalOwner: externalOwner,
           enUso: enUso,
+          isExternal: isExternal,
         );
         await widget.vm.updateItem(updated);
         if (!mounted) return;
@@ -14802,7 +14648,9 @@ class _AddProductState extends State<AddProductScreen> {
           tempBed: bed,
           location: location ?? 'CMI',
           notes: notes,
+          externalOwner: externalOwner,
           enUso: enUso,
+          isExternal: isExternal,
         );
         await widget.vm.addItem(newItem);
         if (!mounted) return;

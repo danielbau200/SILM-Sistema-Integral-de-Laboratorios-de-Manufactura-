@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'database.dart';
 import 'screens.dart';
 import 'theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppDatabase().removeDemoDataIfPresent();
   runApp(const SILMApp());
 }
 
@@ -154,7 +156,8 @@ class _SILMAppState extends State<SILMApp> {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF181A20).withValues(alpha: 0.92),
+                          color:
+                              const Color(0xFF181A20).withValues(alpha: 0.92),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: Colors.white.withValues(alpha: 0.14),
@@ -222,4 +225,3 @@ class _SILMAppState extends State<SILMApp> {
 }
 
 typedef VoxelcostApp = SILMApp;
-
