@@ -14,7 +14,12 @@ import 'controllers.dart';
 import 'database.dart';
 import 'models.dart';
 import 'pedido_materiales.dart'
-    show PedidoMaterialesWidget, PedidoMaterialesWidgetState;
+    show
+        MaterialOrderInvestment,
+        PedidoMaterialesWidget,
+        PedidoMaterialesWidgetState,
+        loadMaterialOrderInvestments,
+        materialOrdersRevision;
 import 'theme.dart';
 import 'word_inventory_exporter.dart';
 import 'institutional_settings.dart';
@@ -769,6 +774,7 @@ class _HomeScreenState extends State<HomeScreen> {
           isPinned: _isPinned,
           vm: printVm,
           inventoryVm: inventoryVm,
+          loadTemporaryDemoOrders: true,
         );
       case ActivePanel.materialOrder:
         return MaterialOrderScreen(
@@ -6965,6 +6971,7 @@ class AnalyticsScreen extends StatefulWidget {
   final bool isPinned;
   final PrintViewModel? vm;
   final InventoryViewModel? inventoryVm;
+  final bool loadTemporaryDemoOrders;
   const AnalyticsScreen({
     super.key,
     this.onToggleMenu,
@@ -6972,6 +6979,7 @@ class AnalyticsScreen extends StatefulWidget {
     this.isPinned = false,
     this.vm,
     this.inventoryVm,
+    this.loadTemporaryDemoOrders = false,
   });
   @override
   State<AnalyticsScreen> createState() => _AnalyticsState();
@@ -7145,11 +7153,13 @@ class AcademicSemesterInfo {
 class _AnalyticsState extends State<AnalyticsScreen> {
   late final PrintViewModel vm;
   bool _ownsVm = false;
+  List<MaterialOrderInvestment> _orderInvestments = [];
 
   // Filtro semestral: 'ACTUAL', 'ANTERIOR', 'TODOS' (Historial completo), o 'SEM_YYYY_S'
   String _selectedPeriod = 'ACTUAL';
   String? _selectedMonthKey;
   int _metricIndex = 0; // 0 = Gramos, 1 = Piezas, 2 = Costo estimado
+  int _investmentTypeIndex = 0; // 0 = Filamento, 1 = Consumibles
   bool _compareWithPrevious = false;
   int _distributionTabIndex = 0; // 0 = Materiales, 1 = Categorías, 2 = Colores
   bool _showAllPrinters = false;
@@ -7188,6 +7198,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
   @override
   void initState() {
     super.initState();
+    materialOrdersRevision.addListener(_refreshOrderInvestments);
+    unawaited(_refreshOrderInvestments());
     if (widget.vm != null) {
       vm = widget.vm!;
     } else {
@@ -7198,11 +7210,32 @@ class _AnalyticsState extends State<AnalyticsScreen> {
 
   @override
   void dispose() {
+    materialOrdersRevision.removeListener(_refreshOrderInvestments);
     if (_ownsVm) vm.dispose();
     _spotlightCtrl.dispose();
     _keyboardFocusNode.dispose();
     _spotlightFocusNode.dispose();
     super.dispose();
+  }
+
+  Future<void> _refreshOrderInvestments() async {
+    try {
+      final investments = await loadMaterialOrderInvestments(
+        includeTemporaryDemoOrders: widget.loadTemporaryDemoOrders,
+      );
+      if (!mounted) return;
+      setState(() => _orderInvestments = investments);
+    } catch (error, stackTrace) {
+      debugPrint('No se pudieron cargar los costos de pedidos: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (mounted) {
+        toast(
+          context,
+          'No se pudieron cargar los costos de pedidos: $error',
+          isError: true,
+        );
+      }
+    }
   }
 
   AcademicSemesterInfo _getActiveSemesterInfo() =>
@@ -7227,6 +7260,18 @@ class _AnalyticsState extends State<AnalyticsScreen> {
     final startMs = compSem.startDate.millisecondsSinceEpoch;
     final endMs = compSem.endDate.millisecondsSinceEpoch;
     return all.where((r) => r.date >= startMs && r.date <= endMs).toList();
+  }
+
+  List<MaterialOrderInvestment> _getOrderInvestmentsForSemester(
+    AcademicSemesterInfo semester,
+  ) {
+    if (semester.isAll) return _orderInvestments;
+    final startMs = semester.startDate.millisecondsSinceEpoch;
+    final endMs = semester.endDate.millisecondsSinceEpoch;
+    return _orderInvestments.where((order) {
+      final timestamp = order.createdAt.millisecondsSinceEpoch;
+      return timestamp >= startMs && timestamp <= endMs;
+    }).toList();
   }
 
   double _computeAvgCostPerGram(List<InventoryItem> items) {
@@ -7281,21 +7326,24 @@ class _AnalyticsState extends State<AnalyticsScreen> {
 
   List<_MonthlyDataPoint> _getMonthlyPoints(
     List<PrintRecord> records,
-    AcademicSemesterInfo activeSem,
-  ) {
+    AcademicSemesterInfo activeSem, {
+    List<MaterialOrderInvestment> orderInvestments = const [],
+  }) {
     DateTime start;
     DateTime end;
 
     if (activeSem.isAll) {
-      if (records.isEmpty) {
+      final datedOrders =
+          orderInvestments.map((order) => order.createdAt).toList();
+      if (records.isEmpty && datedOrders.isEmpty) {
         final now = DateTime.now();
         start = DateTime(now.year, now.month - 5, 1);
         end = DateTime(now.year, now.month, 1);
       } else {
-        final sortedDates = records
-            .map((r) => DateTime.fromMillisecondsSinceEpoch(r.date))
-            .toList()
-          ..sort();
+        final sortedDates = [
+          ...records.map((r) => DateTime.fromMillisecondsSinceEpoch(r.date)),
+          ...datedOrders,
+        ]..sort();
         start = DateTime(sortedDates.first.year, sortedDates.first.month, 1);
         end = DateTime(sortedDates.last.year, sortedDates.last.month, 1);
         final monthDiff =
@@ -7326,19 +7374,42 @@ class _AnalyticsState extends State<AnalyticsScreen> {
       final key = '${date.year}-${date.month}';
       grouped.putIfAbsent(key, () => []).add(record);
     }
+    final groupedOrders = <String, List<MaterialOrderInvestment>>{};
+    for (final order in orderInvestments) {
+      final date = order.createdAt;
+      final key = '${date.year}-${date.month}';
+      groupedOrders.putIfAbsent(key, () => []).add(order);
+    }
 
     final points = <_MonthlyDataPoint>[];
     var cur = DateTime(start.year, start.month, 1);
     while (!cur.isAfter(end)) {
       final key = '${cur.year}-${cur.month}';
       final inMonth = grouped[key] ?? [];
+      final ordersInMonth = groupedOrders[key] ?? [];
       final grams = inMonth.fold(0.0, (s, r) => s + r.totalGrams);
       final pieces = inMonth.fold(0, (s, r) => s + r.cantidad);
+      final filamentInvestment = ordersInMonth.fold(
+        0.0,
+        (total, order) => total + order.filamentCost,
+      );
+      final consumablesInvestment = ordersInMonth.fold(
+        0.0,
+        (total, order) => total + order.consumablesCost,
+      );
+      final orderCount =
+          ordersInMonth.map((order) => order.batchId).toSet().length;
+      final orderItemCount =
+          ordersInMonth.fold(0, (total, order) => total + order.itemCount);
       points.add(_MonthlyDataPoint(
         label: _monthShort(cur.month),
         year: cur.year,
         grams: grams,
         pieces: pieces,
+        filamentInvestment: filamentInvestment,
+        consumablesInvestment: consumablesInvestment,
+        orderCount: orderCount,
+        orderItemCount: orderItemCount,
       ));
       cur = DateTime(cur.year, cur.month + 1, 1);
     }
@@ -7374,16 +7445,29 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         final activeSem = _getActiveSemesterInfo();
         final inventoryItems = widget.inventoryVm?.inventoryItems ?? [];
         final avgCostPerGram = _computeAvgCostPerGram(inventoryItems);
+        final periodOrderInvestments =
+            _getOrderInvestmentsForSemester(activeSem);
 
         // Puntos mensuales dentro del semestre activo
-        final monthlyPoints = _getMonthlyPoints(records, activeSem);
+        final monthlyPoints = _getMonthlyPoints(
+          records,
+          activeSem,
+          orderInvestments: periodOrderInvestments,
+        );
 
         // Puntos mensuales del periodo comparativo (semestre anterior)
         List<_MonthlyDataPoint>? comparativePoints;
+        List<_MonthlyDataPoint>? comparativeOrderPoints;
         final compSem = _getComparativeSemesterInfo(activeSem);
         if (_compareWithPrevious && compSem != null) {
           final compRecords = _getComparativeRecords(compSem);
+          final compOrders = _getOrderInvestmentsForSemester(compSem);
           comparativePoints = _getMonthlyPoints(compRecords, compSem);
+          comparativeOrderPoints = _getMonthlyPoints(
+            compRecords,
+            compSem,
+            orderInvestments: compOrders,
+          );
         }
 
         // Si hay un mes seleccionado, filtramos los datos de detalle
@@ -7393,6 +7477,21 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                 return '${d.year}-${_monthShort(d.month)}' == _selectedMonthKey;
               }).toList()
             : records;
+        final displayedOrderInvestments = _selectedMonthKey != null
+            ? periodOrderInvestments.where((order) {
+                final date = order.createdAt;
+                return '${date.year}-${_monthShort(date.month)}' ==
+                    _selectedMonthKey;
+              }).toList()
+            : periodOrderInvestments;
+        final displayedOrderCount = displayedOrderInvestments
+            .map((order) => order.batchId)
+            .toSet()
+            .length;
+        final displayedOrderItemCount = displayedOrderInvestments.fold(
+          0,
+          (total, order) => total + order.itemCount,
+        );
 
         // Cálculos para KPIs y secciones
         final displayedGrams =
@@ -7400,21 +7499,21 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         final displayedPieces =
             displayedRecords.fold(0, (s, r) => s + r.cantidad);
 
-        // 1. Gasto total acumulado del periodo en dinero ($ MXN)
-        final invMap = {for (final it in inventoryItems) it.id: it};
-        double totalPeriodCost = 0.0;
-        for (final r in displayedRecords) {
-          for (final m in r.materials) {
-            final spool = m.spoolId != null ? invMap[m.spoolId] : null;
-            final costPerGram = (spool != null && spool.costPerGram > 0)
-                ? spool.costPerGram
-                : avgCostPerGram;
-            totalPeriodCost += (m.grams * costPerGram) * r.cantidad;
-          }
-        }
-        if (totalPeriodCost == 0.0 && displayedGrams > 0) {
-          totalPeriodCost = displayedGrams * avgCostPerGram;
-        }
+        // Los costos de inversión provienen solo de los pedidos registrados.
+        final filamentInvestment = displayedOrderInvestments.fold(
+          0.0,
+          (total, order) => total + order.filamentCost,
+        );
+        final consumablesInvestment = displayedOrderInvestments.fold(
+          0.0,
+          (total, order) => total + order.consumablesCost,
+        );
+        final selectedInvestment = _investmentTypeIndex == 0
+            ? filamentInvestment
+            : _investmentTypeIndex == 1
+                ? consumablesInvestment
+                : filamentInvestment + consumablesInvestment;
+        const investmentSublabel = 'Suma de pedidos del periodo';
 
         // 2. Alumnos y solicitantes únicos atendidos
         final uniqueStudents = <String>{};
@@ -7533,6 +7632,25 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         }
         final peakName =
             monthlyPoints.isNotEmpty ? monthlyPoints[peakIndex].label : '';
+        int investmentPeakIndex = 0;
+        double investmentPeakValue = 0.0;
+        double maxInvestmentValue = 0.0;
+        for (var i = 0; i < monthlyPoints.length; i++) {
+          final point = monthlyPoints[i];
+          final value = _investmentTypeIndex == 0
+              ? point.filamentInvestment
+              : _investmentTypeIndex == 1
+                  ? point.consumablesInvestment
+                  : point.filamentInvestment + point.consumablesInvestment;
+          if (value > maxInvestmentValue) maxInvestmentValue = value;
+          if (value > investmentPeakValue) {
+            investmentPeakValue = value;
+            investmentPeakIndex = i;
+          }
+        }
+        final investmentPeakName = monthlyPoints.isNotEmpty
+            ? monthlyPoints[investmentPeakIndex].label
+            : '';
 
         String dominantMat = 'PLA';
         double dominantGrams = 0.0;
@@ -7566,7 +7684,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
 
         // Vista previa dinámica para los items del menú izquierdo
         final previewResumen =
-            '\$${totalPeriodCost.toStringAsFixed(2)} · ${(displayedGrams / 1000).toStringAsFixed(2)} kg';
+            '\$${selectedInvestment.toStringAsFixed(2)} · ${(displayedGrams / 1000).toStringAsFixed(2)} kg';
         final previewEvolucion = 'Pico en $peakName';
         final previewComposicion =
             '${(dominantPct * 100).toInt()}% $dominantMat';
@@ -7581,20 +7699,24 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         String? comparisonInversionDelta;
         bool isComparisonInversionPositive = true;
         if (_compareWithPrevious && compSem != null) {
-          final compRecords = _getComparativeRecords(compSem);
-          double compTotalCost = 0.0;
-          for (final r in compRecords) {
-            for (final m in r.materials) {
-              final spool = m.spoolId != null ? invMap[m.spoolId] : null;
-              final costPerGram = (spool != null && spool.costPerGram > 0)
-                  ? spool.costPerGram
-                  : avgCostPerGram;
-              compTotalCost += (m.grams * costPerGram) * r.cantidad;
-            }
-          }
-          if (compTotalCost > 0) {
-            final diff =
-                ((totalPeriodCost - compTotalCost) / compTotalCost) * 100;
+          final compOrders = _getOrderInvestmentsForSemester(compSem);
+          final compFilamentInvestment = compOrders.fold(
+            0.0,
+            (total, order) => total + order.filamentCost,
+          );
+          final compConsumablesInvestment = compOrders.fold(
+            0.0,
+            (total, order) => total + order.consumablesCost,
+          );
+          final comparisonInvestment = _investmentTypeIndex == 0
+              ? compFilamentInvestment
+              : _investmentTypeIndex == 1
+                  ? compConsumablesInvestment
+                  : compFilamentInvestment + compConsumablesInvestment;
+          if (comparisonInvestment > 0) {
+            final diff = ((selectedInvestment - comparisonInvestment) /
+                    comparisonInvestment) *
+                100;
             isComparisonInversionPositive = diff >= 0;
             comparisonInversionDelta =
                 '${diff >= 0 ? '+' : ''}${diff.toStringAsFixed(1)}%';
@@ -7636,7 +7758,10 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                   final headerWidget = AnalisisHeader(
                     leading: leading,
                     periodLabel: activeSem.term,
-                    totalOrders: displayedRecords.length,
+                    totalOrders: periodOrderInvestments
+                        .map((order) => order.batchId)
+                        .toSet()
+                        .length,
                     cicloSelector: CicloSelector(
                       activeSemesterLabel: activeSem.term,
                       isCurrent: _selectedPeriod == 'ACTUAL',
@@ -7706,24 +7831,24 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                         key: const ValueKey('detalle_resumen'),
                         periodDescription:
                             'Lo esencial de ${activeSem.term.toLowerCase()}',
-                        totalInversion: totalPeriodCost,
+                        totalInversion: selectedInvestment,
                         totalKg: displayedGrams / 1000.0,
                         totalTandas: displayedRecords.length,
                         totalPiezas: displayedPieces,
+                        totalPedidos: displayedOrderCount,
+                        totalPedidoItems: displayedOrderItemCount,
                         avgPiezasPorTanda: displayedRecords.isNotEmpty
                             ? displayedPieces / displayedRecords.length
                             : 0.0,
-                        peakMonth: peakName,
-                        peakKg: peakGrams / 1000.0,
-                        metricIndex: _metricIndex,
-                        onMetricChanged: (idx) =>
-                            setState(() => _metricIndex = idx),
+                        peakMonth: investmentPeakName,
+                        peakInvestment: investmentPeakValue,
                         chartWidget: _buildChartCanvas(
                           points: monthlyPoints,
-                          compPoints: comparativePoints ?? [],
-                          peakIndex: peakIndex,
-                          maxVal: maxVal,
+                          compPoints: comparativeOrderPoints ?? [],
+                          peakIndex: investmentPeakIndex,
+                          maxVal: maxInvestmentValue,
                           isAllHistory: activeSem.isAll,
+                          investmentTypeIndex: _investmentTypeIndex,
                         ),
                         filterBanner: _selectedMonthKey != null
                             ? _buildMonthFilterBanner(activeSem)
@@ -7731,6 +7856,11 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                         comparisonInversionDelta: comparisonInversionDelta,
                         isComparisonInversionPositive:
                             isComparisonInversionPositive,
+                        investmentTypeIndex: _investmentTypeIndex,
+                        onInvestmentTypeChanged: (index) => setState(
+                          () => _investmentTypeIndex = index,
+                        ),
+                        investmentSublabel: investmentSublabel,
                       );
                       break;
 
@@ -8115,6 +8245,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
     required int peakIndex,
     required double maxVal,
     required bool isAllHistory,
+    int? investmentTypeIndex,
   }) {
     if (points.isEmpty) {
       return Container(
@@ -8171,6 +8302,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                 isDark: _isDarkMode,
                 accentColor: AnalyticsPalette.accent,
                 selectedMonthKey: _selectedMonthKey,
+                investmentTypeIndex: investmentTypeIndex,
               ),
             ),
           );
@@ -8878,6 +9010,7 @@ class _MacProductionChartPainter extends CustomPainter {
   final List<_MonthlyDataPoint> points;
   final List<_MonthlyDataPoint> compPoints;
   final int metricIndex; // 0 = gramos, 1 = piezas
+  final int? investmentTypeIndex;
   final int peakIndex;
   final double maxVal;
   final bool isDark;
@@ -8888,12 +9021,22 @@ class _MacProductionChartPainter extends CustomPainter {
     required this.points,
     required this.compPoints,
     required this.metricIndex,
+    this.investmentTypeIndex,
     required this.peakIndex,
     required this.maxVal,
     required this.isDark,
     required this.accentColor,
     required this.selectedMonthKey,
   });
+
+  double _valueFor(_MonthlyDataPoint point) {
+    if (investmentTypeIndex == null) {
+      return metricIndex == 0 ? point.grams : point.pieces.toDouble();
+    }
+    if (investmentTypeIndex == 0) return point.filamentInvestment;
+    if (investmentTypeIndex == 1) return point.consumablesInvestment;
+    return point.filamentInvestment + point.consumablesInvestment;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -8920,8 +9063,7 @@ class _MacProductionChartPainter extends CustomPainter {
     final coords = <Offset>[];
     for (int i = 0; i < count; i++) {
       final x = count <= 1 ? w / 2 : (i * (w / (count - 1)));
-      final val =
-          metricIndex == 0 ? points[i].grams : points[i].pieces.toDouble();
+      final val = _valueFor(points[i]);
       final ratio = maxVal > 0 ? (val / maxVal).clamp(0.04, 0.90) : 0.04;
       final y = chartH - (ratio * (chartH - 12));
       coords.add(Offset(x, y));
@@ -8932,9 +9074,7 @@ class _MacProductionChartPainter extends CustomPainter {
       final compCoords = <Offset>[];
       for (int i = 0; i < compPoints.length; i++) {
         final x = count <= 1 ? w / 2 : (i * (w / (count - 1)));
-        final val = metricIndex == 0
-            ? compPoints[i].grams
-            : compPoints[i].pieces.toDouble();
+        final val = _valueFor(compPoints[i]);
         final ratio = maxVal > 0 ? (val / maxVal).clamp(0.04, 0.90) : 0.04;
         final y = chartH - (ratio * (chartH - 12));
         compCoords.add(Offset(x, y));
@@ -9025,13 +9165,13 @@ class _MacProductionChartPainter extends CustomPainter {
     for (int i = 0; i < count; i++) {
       final p = coords[i];
       final isPeak = i == peakIndex && maxVal > 0;
-      final val =
-          metricIndex == 0 ? points[i].grams : points[i].pieces.toDouble();
+      final val = _valueFor(points[i]);
       final monthKey = '${points[i].year}-${points[i].label}';
       final isSelectedMonth = selectedMonthKey == monthKey;
 
       // Dibujar nodo
-      if (val > 0) {
+      if (val > 0 ||
+          (investmentTypeIndex != null && points[i].orderCount > 0)) {
         if (isPeak || isSelectedMonth) {
           canvas.drawCircle(
             p,
@@ -9054,11 +9194,13 @@ class _MacProductionChartPainter extends CustomPainter {
         );
 
         // Píldora con el valor del mes
-        final valText = metricIndex == 0
-            ? (val >= 1000
-                ? '${(val / 1000).toStringAsFixed(2)} kg'
-                : '${val.toInt()} g')
-            : '${val.toInt()} uds';
+        final valText = investmentTypeIndex != null
+            ? '\$${val.toStringAsFixed(2)}\n${points[i].orderCount} ${points[i].orderCount == 1 ? 'pedido' : 'pedidos'}'
+            : metricIndex == 0
+                ? (val >= 1000
+                    ? '${(val / 1000).toStringAsFixed(2)} kg'
+                    : '${val.toInt()} g')
+                : '${val.toInt()} uds';
 
         final pillSpan = TextSpan(
           text: valText,
@@ -9184,12 +9326,20 @@ class _MonthlyDataPoint {
   final int year;
   final double grams;
   final int pieces;
+  final double filamentInvestment;
+  final double consumablesInvestment;
+  final int orderCount;
+  final int orderItemCount;
 
   _MonthlyDataPoint({
     required this.label,
     required this.year,
     required this.grams,
     required this.pieces,
+    this.filamentInvestment = 0,
+    this.consumablesInvestment = 0,
+    this.orderCount = 0,
+    this.orderItemCount = 0,
   });
 }
 
@@ -11814,17 +11964,18 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                                 color: widget.surfaceElevated,
                                 onSelected: widget.onAction,
                                 itemBuilder: (_) => [
-                                  const PopupMenuItem(
-                                    value: 'weigh',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.scale_outlined, size: 15),
-                                        SizedBox(width: 8),
-                                        Text('Ajustar peso / Báscula',
-                                            style: TextStyle(fontSize: 12)),
-                                      ],
+                                  if (!item.isConsumable)
+                                    const PopupMenuItem(
+                                      value: 'weigh',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.scale_outlined, size: 15),
+                                          SizedBox(width: 8),
+                                          Text('Ajustar peso / Báscula',
+                                              style: TextStyle(fontSize: 12)),
+                                        ],
+                                      ),
                                     ),
-                                  ),
                                   PopupMenuItem(
                                     value: 'toggle_en_uso',
                                     child: Row(
@@ -11893,15 +12044,18 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                                         ],
                                       ),
                                     ),
-                                  const PopupMenuItem(
+                                  PopupMenuItem(
                                     value: 'delete',
                                     child: Row(
                                       children: [
-                                        Icon(Icons.delete_outline,
+                                        const Icon(Icons.delete_outline,
                                             size: 15, color: Colors.redAccent),
-                                        SizedBox(width: 8),
-                                        Text('Eliminar carrete',
-                                            style: TextStyle(
+                                        const SizedBox(width: 8),
+                                        Text(
+                                            item.isConsumable
+                                                ? 'Eliminar consumible'
+                                                : 'Eliminar carrete',
+                                            style: const TextStyle(
                                                 fontSize: 12,
                                                 color: Colors.redAccent)),
                                       ],
@@ -12437,17 +12591,18 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                   color: widget.surfaceElevated,
                   onSelected: widget.onAction,
                   itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'weigh',
-                      child: Row(
-                        children: [
-                          Icon(Icons.scale_outlined, size: 15),
-                          SizedBox(width: 8),
-                          Text('Ajustar peso / Báscula',
-                              style: TextStyle(fontSize: 12)),
-                        ],
+                    if (!item.isConsumable)
+                      const PopupMenuItem(
+                        value: 'weigh',
+                        child: Row(
+                          children: [
+                            Icon(Icons.scale_outlined, size: 15),
+                            SizedBox(width: 8),
+                            Text('Ajustar peso / Báscula',
+                                style: TextStyle(fontSize: 12)),
+                          ],
+                        ),
                       ),
-                    ),
                     PopupMenuItem(
                       value: 'toggle_en_uso',
                       child: Row(
@@ -12512,15 +12667,18 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                           ],
                         ),
                       ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete_outline,
+                          const Icon(Icons.delete_outline,
                               size: 15, color: Colors.redAccent),
-                          SizedBox(width: 8),
-                          Text('Eliminar carrete',
-                              style: TextStyle(
+                          const SizedBox(width: 8),
+                          Text(
+                              item.isConsumable
+                                  ? 'Eliminar consumible'
+                                  : 'Eliminar carrete',
+                              style: const TextStyle(
                                   fontSize: 12, color: Colors.redAccent)),
                         ],
                       ),

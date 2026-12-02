@@ -77,6 +77,57 @@ class WordInventoryExporter {
         .replaceAll("'", '&apos;');
   }
 
+  static String _replaceCellText(String cellXml, String value) {
+    var replaced = false;
+    final updatedCell = cellXml.replaceAllMapped(
+      RegExp(r'(<w:t(?:\s[^>]*)?>)[\s\S]*?</w:t>'),
+      (match) {
+        if (replaced) return '${match.group(1)}</w:t>';
+        replaced = true;
+        return '${match.group(1)}${_xmlEscape(value)}</w:t>';
+      },
+    );
+    if (!replaced) {
+      throw const FormatException(
+        'La fila de la plantilla Word no contiene texto en una celda.',
+      );
+    }
+    return updatedCell;
+  }
+
+  static String _buildInventoryRowXml({
+    required String templateRowXml,
+    required String cantidad,
+    required String ubicacion,
+    required String descripcion,
+  }) {
+    final values = <String?>[null, cantidad, ubicacion, descripcion];
+    var cellIndex = 0;
+    final rowXml = templateRowXml.replaceAllMapped(
+      RegExp(r'<w:tc(?:\s[^>]*)?>[\s\S]*?</w:tc>'),
+      (match) {
+        final index = cellIndex++;
+        if (index >= values.length) {
+          throw const FormatException(
+            'La fila de la plantilla Word contiene más columnas de las esperadas.',
+          );
+        }
+        final value = values[index];
+        if (value == null) return match.group(0)!;
+        return _replaceCellText(match.group(0)!, value);
+      },
+    );
+    if (cellIndex != values.length) {
+      throw const FormatException(
+        'La fila de la plantilla Word no contiene las cuatro columnas esperadas.',
+      );
+    }
+    return rowXml.replaceAll(
+      RegExp(r'\s+w14:(?:paraId|textId)="[^"]*"'),
+      '',
+    );
+  }
+
   static String _buildRowXml({
     required int numId,
     required String cantidad,
@@ -174,6 +225,11 @@ class WordInventoryExporter {
     return InstitutionalSettings.instance.getWordTemplateBytes();
   }
 
+  static Future<Uint8List> _loadInventoryTemplateBytes() async {
+    final data =
+        await rootBundle.load(InstitutionalSettings.inventoryWordTemplateAsset);
+    return data.buffer.asUint8List();
+  }
 
   static WordInventoryReportRows buildInventoryReportRows(
       List<InventoryItem> items) {
@@ -200,7 +256,8 @@ class WordInventoryExporter {
         final group = entry.value;
         final sample = group.first;
         final count = group.length;
-        final totalGrams = group.fold<double>(0.0, (sum, i) => sum + i.stockActual);
+        final totalGrams =
+            group.fold<double>(0.0, (sum, i) => sum + i.stockActual);
 
         String cantidadStr;
         if (sample.stockInicial == 1000 && count >= 1) {
@@ -213,13 +270,15 @@ class WordInventoryExporter {
           cantidadStr = '$count PZAS.';
         }
 
-        var desc = '${sample.material.toUpperCase()} ${sample.color.toUpperCase()}';
+        var desc =
+            '${sample.material.toUpperCase()} ${sample.color.toUpperCase()}';
         final brandClean = sample.brand.trim();
         final genericBrand = 'gen${String.fromCharCode(233)}rica';
         if (brandClean.isNotEmpty &&
             brandClean.toLowerCase() != genericBrand &&
             brandClean.toLowerCase() != 'generica') {
-          desc = '${sample.material.toUpperCase()} ${brandClean.toUpperCase()} ${sample.color.toUpperCase()}';
+          desc =
+              '${sample.material.toUpperCase()} ${brandClean.toUpperCase()} ${sample.color.toUpperCase()}';
         }
         final standardFinish = 'est${String.fromCharCode(225)}ndar';
         if (sample.finish.trim().isNotEmpty &&
@@ -251,7 +310,8 @@ class WordInventoryExporter {
         final g = item.stockActual % 1 == 0
             ? item.stockActual.toInt().toString()
             : item.stockActual.toStringAsFixed(0);
-        var desc = '$g G DE ${item.material.toUpperCase()} ${item.color.toUpperCase()}';
+        var desc =
+            '$g G DE ${item.material.toUpperCase()} ${item.color.toUpperCase()}';
         final brandClean = item.brand.trim();
         final genericBrand = 'gen${String.fromCharCode(233)}rica';
         if (brandClean.isNotEmpty &&
@@ -302,7 +362,7 @@ class WordInventoryExporter {
           ccp2: inst.ccp2,
         );
 
-    final templateBytes = await _loadTemplateBytes();
+    final templateBytes = await _loadInventoryTemplateBytes();
     final archive = ZipDecoder().decodeBytes(templateBytes);
 
     ArchiveFile? docXmlFile;
@@ -314,8 +374,7 @@ class WordInventoryExporter {
     }
 
     if (docXmlFile == null) {
-      throw StateError(
-          'Plantilla corrupta: no contiene "word/document.xml".');
+      throw StateError('Plantilla corrupta: no contiene "word/document.xml".');
     }
 
     var xml = utf8.decode(docXmlFile.content as List<int>);
@@ -324,8 +383,7 @@ class WordInventoryExporter {
     final monthName = spanishMonths[reportConfig.date.month - 1];
     final dateStr =
         'Ciudad Madero, Tamaulipas, ${reportConfig.date.day}/$monthName/${reportConfig.date.year}';
-    xml = _replaceParagraphText(
-            xml, 'Ciudad Madero, Tamaulipas, ', dateStr) ??
+    xml = _replaceParagraphText(xml, 'Ciudad Madero, Tamaulipas, ', dateStr) ??
         xml.replaceFirst(RegExp(r'Ciudad Madero, Tamaulipas, [^<]+'), dateStr);
 
     // 2. Número de Oficio
@@ -339,8 +397,8 @@ class WordInventoryExporter {
     if (reportConfig.directorName.isNotEmpty) {
       xml = xml.replaceAll(
           'JUAN DIONISIO CRUZ GUERRERO', _xmlEscape(reportConfig.directorName));
-      xml = xml.replaceAll(
-          '{{DIRECTOR}}', _xmlEscape(reportConfig.directorName));
+      xml =
+          xml.replaceAll('{{DIRECTOR}}', _xmlEscape(reportConfig.directorName));
     }
     if (reportConfig.directorRole.isNotEmpty) {
       xml = xml.replaceAll(
@@ -357,8 +415,8 @@ class WordInventoryExporter {
           '{{ENCARGADO_CARGO}}', _xmlEscape(reportConfig.encargadoRole));
     }
     if (reportConfig.remitenteName.isNotEmpty) {
-      xml = xml.replaceAll(
-          'Néstor Hilario Torres Campa', _xmlEscape(reportConfig.remitenteName));
+      xml = xml.replaceAll('Néstor Hilario Torres Campa',
+          _xmlEscape(reportConfig.remitenteName));
       xml = xml.replaceAll(
           '{{REMITENTE}}', _xmlEscape(reportConfig.remitenteName));
     }
@@ -369,42 +427,53 @@ class WordInventoryExporter {
 
     // 3. Separación de materiales en Sellado y En Uso
     final reportRows = buildInventoryReportRows(items);
-    final sealedRowsXml = reportRows.sealed
-        .map((row) => _buildRowXml(
-              numId: 14,
-              cantidad: row.cantidad,
-              ubicacion: row.ubicacion,
-              descripcion: row.descripcion,
-            ))
-        .toList();
-    final inUseRowsXml = reportRows.inUse
-        .map((row) => _buildRowXml(
-              numId: 12,
-              cantidad: row.cantidad,
-              ubicacion: row.ubicacion,
-              descripcion: row.descripcion,
-            ))
-        .toList();
-
     final tblMatches =
         RegExp(r'<w:tbl(?:[\s\S]*?)<\/w:tbl>').allMatches(xml).toList();
     if (tblMatches.length >= 2) {
       // Tabla 0 (Material sellado)
       final tbl0Xml = tblMatches[0].group(0)!;
-      final firstRowMatch0 =
-          RegExp(r'<w:tr(?:[\s\S]*?)<\/w:tr>').firstMatch(tbl0Xml)!;
+      final rows0 =
+          RegExp(r'<w:tr(?:[\s\S]*?)<\/w:tr>').allMatches(tbl0Xml).toList();
+      if (rows0.length < 2) {
+        throw const FormatException(
+          'La tabla de material sellado no contiene una fila de ejemplo.',
+        );
+      }
+      final firstRowMatch0 = rows0.first;
       final header0End = tbl0Xml.indexOf(firstRowMatch0.group(0)!) +
           firstRowMatch0.group(0)!.length;
       final tbl0Prefix = tbl0Xml.substring(0, header0End);
+      final sealedRowsXml = reportRows.sealed
+          .map((row) => _buildInventoryRowXml(
+                templateRowXml: rows0[1].group(0)!,
+                cantidad: row.cantidad,
+                ubicacion: row.ubicacion,
+                descripcion: row.descripcion,
+              ))
+          .toList();
       final newTbl0 = '$tbl0Prefix${sealedRowsXml.join()}</w:tbl>';
 
       // Tabla 1 (Material en uso)
       final tbl1Xml = tblMatches[1].group(0)!;
-      final firstRowMatch1 =
-          RegExp(r'<w:tr(?:[\s\S]*?)<\/w:tr>').firstMatch(tbl1Xml)!;
+      final rows1 =
+          RegExp(r'<w:tr(?:[\s\S]*?)<\/w:tr>').allMatches(tbl1Xml).toList();
+      if (rows1.length < 2) {
+        throw const FormatException(
+          'La tabla de material en uso no contiene una fila de ejemplo.',
+        );
+      }
+      final firstRowMatch1 = rows1.first;
       final header1End = tbl1Xml.indexOf(firstRowMatch1.group(0)!) +
           firstRowMatch1.group(0)!.length;
       final tbl1Prefix = tbl1Xml.substring(0, header1End);
+      final inUseRowsXml = reportRows.inUse
+          .map((row) => _buildInventoryRowXml(
+                templateRowXml: rows1[1].group(0)!,
+                cantidad: row.cantidad,
+                ubicacion: row.ubicacion,
+                descripcion: row.descripcion,
+              ))
+          .toList();
       final newTbl1 = '$tbl1Prefix${inUseRowsXml.join()}</w:tbl>';
 
       // Reemplazo de atrás hacia adelante para no alterar offsets
@@ -421,8 +490,8 @@ class WordInventoryExporter {
     final newDocXmlBytes = utf8.encode(xml);
     for (final f in archive.files) {
       if (f.name == 'word/document.xml') {
-        newArchive
-            .addFile(ArchiveFile(f.name, newDocXmlBytes.length, newDocXmlBytes));
+        newArchive.addFile(
+            ArchiveFile(f.name, newDocXmlBytes.length, newDocXmlBytes));
       } else {
         newArchive.addFile(ArchiveFile(f.name, f.size, f.content));
       }
@@ -483,26 +552,26 @@ class WordInventoryExporter {
     final monthName = spanishMonths[reportConfig.date.month - 1];
     final dateStr =
         'Ciudad Madero, Tamaulipas, ${reportConfig.date.day}/$monthName/${reportConfig.date.year}';
-    xml = xml.replaceFirst(
-        RegExp(r'Ciudad Madero, Tamaulipas, [^<]+'), dateStr);
+    xml =
+        xml.replaceFirst(RegExp(r'Ciudad Madero, Tamaulipas, [^<]+'), dateStr);
 
     // 2. Número de Oficio
     final oficioFinal = reportConfig.oficioNo.trim().isNotEmpty
         ? reportConfig.oficioNo.trim()
         : 'OFICIO No.: P. XXXX/${reportConfig.date.year}';
-    xml = xml.replaceFirst(
-        RegExp(r'OFICIO No\.: [^<]+'), oficioFinal);
+    xml = xml.replaceFirst(RegExp(r'OFICIO No\.: [^<]+'), oficioFinal);
 
     // 3. Asunto oficial
-    final asuntoFinal = asuntoCustom ?? 'Solicitud de Materiales e Insumos para Laboratorio 3D';
+    final asuntoFinal =
+        asuntoCustom ?? 'Solicitud de Materiales e Insumos para Laboratorio 3D';
     xml = xml.replaceFirst('El que se indica', _xmlEscape(asuntoFinal));
 
     // 4. Firmas y autoridades institucionales
     if (reportConfig.directorName.isNotEmpty) {
       xml = xml.replaceAll(
           'JUAN DIONISIO CRUZ GUERRERO', _xmlEscape(reportConfig.directorName));
-      xml = xml.replaceAll(
-          '{{DIRECTOR}}', _xmlEscape(reportConfig.directorName));
+      xml =
+          xml.replaceAll('{{DIRECTOR}}', _xmlEscape(reportConfig.directorName));
     }
     if (reportConfig.directorRole.isNotEmpty) {
       xml = xml.replaceAll(
@@ -519,8 +588,8 @@ class WordInventoryExporter {
           '{{ENCARGADO_CARGO}}', _xmlEscape(reportConfig.encargadoRole));
     }
     if (reportConfig.remitenteName.isNotEmpty) {
-      xml = xml.replaceAll(
-          'Néstor Hilario Torres Campa', _xmlEscape(reportConfig.remitenteName));
+      xml = xml.replaceAll('Néstor Hilario Torres Campa',
+          _xmlEscape(reportConfig.remitenteName));
       xml = xml.replaceAll(
           '{{REMITENTE}}', _xmlEscape(reportConfig.remitenteName));
     }
@@ -533,12 +602,14 @@ class WordInventoryExporter {
     // "Material sellado " -> "Material y Filamentos solicitados"
     // "Material en uso "  -> "Insumos y Consumibles solicitados"
     xml = xml.replaceFirst(
-      RegExp(r'<w:p [^>]*>(?:(?!<w:p )[\s\S])*?<w:t[^>]*>Material sellado </w:t>[\s\S]*?</w:p>'),
+      RegExp(
+          r'<w:p [^>]*>(?:(?!<w:p )[\s\S])*?<w:t[^>]*>Material sellado </w:t>[\s\S]*?</w:p>'),
       '<w:p><w:pPr><w:pStyle w:val="995" /><w:pBdr/><w:spacing w:line="276" w:lineRule="auto" /><w:ind /><w:jc w:val="both" /><w:rPr><w:rFonts w:ascii="Noto Sans" w:hAnsi="Noto Sans" w:cs="Noto Sans" /><w:b/><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Noto Sans" w:hAnsi="Noto Sans" w:cs="Noto Sans" /><w:b/><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr><w:t xml:space="preserve">Material y Filamentos solicitados</w:t></w:r></w:p>',
     );
 
     xml = xml.replaceFirst(
-      RegExp(r'<w:p [^>]*>(?:(?!<w:p )[\s\S])*?<w:t[^>]*>Material en uso </w:t>[\s\S]*?</w:p>'),
+      RegExp(
+          r'<w:p [^>]*>(?:(?!<w:p )[\s\S])*?<w:t[^>]*>Material en uso </w:t>[\s\S]*?</w:p>'),
       '<w:p><w:pPr><w:pStyle w:val="994" /><w:pBdr/><w:spacing w:line="276" w:lineRule="auto" /><w:ind /><w:rPr><w:rFonts w:ascii="Noto Sans" w:hAnsi="Noto Sans" w:cs="Noto Sans" /><w:b/><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Noto Sans" w:hAnsi="Noto Sans" w:cs="Noto Sans" /><w:b/><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr><w:t xml:space="preserve">Insumos y Consumibles solicitados</w:t></w:r></w:p>',
     );
 
@@ -556,12 +627,15 @@ class WordInventoryExporter {
         var cant = '1 PZA.';
         if (order.spoolGrams != null && order.spoolGrams! >= 1000) {
           final kg = order.spoolGrams! / 1000;
-          cant = kg == kg.roundToDouble() ? '${kg.toInt()} KG.' : '${kg.toStringAsFixed(1)} KG.';
+          cant = kg == kg.roundToDouble()
+              ? '${kg.toInt()} KG.'
+              : '${kg.toStringAsFixed(1)} KG.';
         } else if (order.spoolGrams != null && order.spoolGrams! > 0) {
           cant = '${order.spoolGrams!.toInt()} G';
         }
 
-        var desc = '${order.material.toUpperCase()} ${order.color.toUpperCase()}';
+        var desc =
+            '${order.material.toUpperCase()} ${order.color.toUpperCase()}';
         if (order.urgency.isNotEmpty) {
           desc += ' [URGENCIA: ${order.urgency.toUpperCase()}]';
         }
@@ -589,8 +663,14 @@ class WordInventoryExporter {
       ));
     } else {
       for (final item in consumableOrders) {
-        var cant = item.quantity.trim().isNotEmpty ? item.quantity.trim().toUpperCase() : '1 PZA.';
-        if (!cant.contains('KG') && !cant.contains('PZA') && !cant.contains('L') && !cant.contains('G') && RegExp(r'^\d+$').hasMatch(cant)) {
+        var cant = item.quantity.trim().isNotEmpty
+            ? item.quantity.trim().toUpperCase()
+            : '1 PZA.';
+        if (!cant.contains('KG') &&
+            !cant.contains('PZA') &&
+            !cant.contains('L') &&
+            !cant.contains('G') &&
+            RegExp(r'^\d+$').hasMatch(cant)) {
           cant = '$cant PZAS.';
         }
 
@@ -647,8 +727,8 @@ class WordInventoryExporter {
     final newDocXmlBytes = utf8.encode(xml);
     for (final f in archive.files) {
       if (f.name == 'word/document.xml') {
-        newArchive
-            .addFile(ArchiveFile(f.name, newDocXmlBytes.length, newDocXmlBytes));
+        newArchive.addFile(
+            ArchiveFile(f.name, newDocXmlBytes.length, newDocXmlBytes));
       } else {
         newArchive.addFile(ArchiveFile(f.name, f.size, f.content));
       }
@@ -656,7 +736,8 @@ class WordInventoryExporter {
 
     final outBytes = ZipEncoder().encode(newArchive);
     if (outBytes == null) {
-      throw StateError('Error al codificar el archivo Word .docx de solicitud.');
+      throw StateError(
+          'Error al codificar el archivo Word .docx de solicitud.');
     }
     return outBytes;
   }

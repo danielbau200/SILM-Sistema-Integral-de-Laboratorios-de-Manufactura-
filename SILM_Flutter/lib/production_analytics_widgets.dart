@@ -130,7 +130,7 @@ class AnalisisHeader extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Laboratorio · $periodLabel · $totalOrders órdenes',
+                          'Laboratorio · $periodLabel · $totalOrders ${totalOrders == 1 ? 'pedido' : 'pedidos'}',
                           style: TextStyle(
                             fontSize: 12,
                             color: AnalyticsPalette.textSecondary,
@@ -228,7 +228,7 @@ class AnalisisHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Laboratorio de Manufactura · $periodLabel · $totalOrders órdenes',
+                      'Laboratorio de Manufactura · $periodLabel · $totalOrders ${totalOrders == 1 ? 'pedido' : 'pedidos'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -757,7 +757,7 @@ class NavSeccionesLista extends StatelessWidget {
       child: Text(
         title,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 10.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.8,
           color: AnalyticsPalette.textSecondary,
@@ -774,6 +774,7 @@ class NavSeccionesLista extends StatelessWidget {
 
 class KpiBloque extends StatelessWidget {
   final String label;
+  final Widget? labelWidget;
   final String value;
   final String unit;
   final String sublabel;
@@ -783,6 +784,7 @@ class KpiBloque extends StatelessWidget {
   const KpiBloque({
     super.key,
     required this.label,
+    this.labelWidget,
     required this.value,
     required this.unit,
     required this.sublabel,
@@ -796,52 +798,62 @@ class KpiBloque extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: AnalyticsPalette.textSecondary,
-            fontFamily: 'Inter',
-          ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
+        labelWidget ??
             Text(
-              value,
+              label,
               style: TextStyle(
-                fontSize: 42,
-                fontWeight: FontWeight.w600,
-                color: AnalyticsPalette.textPrimary,
-                fontFamily: 'Inter',
-                letterSpacing: -1.0,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              unit,
-              style: TextStyle(
-                fontSize: 15,
+                fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: AnalyticsPalette.textSecondary,
                 fontFamily: 'Inter',
               ),
             ),
-          ],
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 42,
+                  fontWeight: FontWeight.w600,
+                  color: AnalyticsPalette.textPrimary,
+                  fontFamily: 'Inter',
+                  letterSpacing: -1.0,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                unit,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: AnalyticsPalette.textSecondary,
+                  fontFamily: 'Inter',
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 4),
         Row(
           children: [
-            Text(
-              sublabel,
-              style: TextStyle(
-                fontSize: 12,
-                color: AnalyticsPalette.textSecondary,
-                fontFamily: 'Inter',
+            Flexible(
+              child: Text(
+                sublabel,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AnalyticsPalette.textSecondary,
+                  fontFamily: 'Inter',
+                ),
               ),
             ),
             if (comparisonBadge != null) ...[
@@ -985,15 +997,18 @@ class DetalleResumen extends StatelessWidget {
   final double totalKg;
   final int totalTandas;
   final int totalPiezas;
+  final int totalPedidos;
+  final int totalPedidoItems;
   final double avgPiezasPorTanda;
   final String peakMonth;
-  final double peakKg;
-  final int metricIndex; // 0 = Material, 1 = Piezas
-  final ValueChanged<int> onMetricChanged;
+  final double peakInvestment;
   final Widget chartWidget;
   final Widget? filterBanner;
   final String? comparisonInversionDelta;
   final bool isComparisonInversionPositive;
+  final int investmentTypeIndex;
+  final ValueChanged<int> onInvestmentTypeChanged;
+  final String investmentSublabel;
 
   const DetalleResumen({
     super.key,
@@ -1002,15 +1017,18 @@ class DetalleResumen extends StatelessWidget {
     required this.totalKg,
     required this.totalTandas,
     required this.totalPiezas,
+    required this.totalPedidos,
+    required this.totalPedidoItems,
     required this.avgPiezasPorTanda,
     required this.peakMonth,
-    required this.peakKg,
-    required this.metricIndex,
-    required this.onMetricChanged,
+    required this.peakInvestment,
     required this.chartWidget,
     this.filterBanner,
     this.comparisonInversionDelta,
     this.isComparisonInversionPositive = true,
+    required this.investmentTypeIndex,
+    required this.onInvestmentTypeChanged,
+    required this.investmentSublabel,
   });
 
   @override
@@ -1062,16 +1080,32 @@ class DetalleResumen extends StatelessWidget {
 
           const SizedBox(height: 24),
 
-          // Fila de 3 KPIs separados por líneas verticales finas
+          // Fila de KPIs separados por líneas verticales finas
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: KpiBloque(
-                  label: 'Inversión en insumos',
+                  label: 'Inversión',
+                  labelWidget: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Inversión en',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AnalyticsPalette.textSecondary,
+                          fontFamily: 'Inter',
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      _buildInvestmentToggle(),
+                    ],
+                  ),
                   value: '\$${totalInversion.toStringAsFixed(2)}',
                   unit: 'MXN',
-                  sublabel: 'Total acumulado',
+                  sublabel: investmentSublabel,
                   comparisonBadge: comparisonInversionDelta,
                   isPositiveComparison: isComparisonInversionPositive,
                 ),
@@ -1095,6 +1129,15 @@ class DetalleResumen extends StatelessWidget {
                       '~${avgPiezasPorTanda.toStringAsFixed(1)} por tanda',
                 ),
               ),
+              _buildDivider(),
+              Expanded(
+                child: KpiBloque(
+                  label: 'PEDIDOS',
+                  value: '$totalPedidos',
+                  unit: totalPedidos == 1 ? 'pedido' : 'pedidos',
+                  sublabel: '$totalPedidoItems artículos',
+                ),
+              ),
             ],
           ),
 
@@ -1102,7 +1145,7 @@ class DetalleResumen extends StatelessWidget {
           Divider(color: AnalyticsPalette.border, height: 1),
           const SizedBox(height: 22),
 
-          // Subtítulo Evolución mensual + píldora pico + selector Material/Piezas
+          // Subtítulo Evolución mensual y resumen de pedidos
           Row(
             children: [
               Text(
@@ -1115,13 +1158,12 @@ class DetalleResumen extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              if (peakMonth.isNotEmpty && peakKg > 0) ...[
+              if (peakMonth.isNotEmpty && peakInvestment > 0) ...[
                 InsigniaEstado.info(
-                    'Mes pico · $peakMonth · ${peakKg.toStringAsFixed(2)} kg'),
+                    'Mes pico · $peakMonth · \$${peakInvestment.toStringAsFixed(2)}'),
                 const SizedBox(width: 10),
               ],
-              // Selector Material / Piezas
-              _buildMetricToggle(),
+              InsigniaEstado.info('Pedidos · MXN'),
             ],
           ),
 
@@ -1155,32 +1197,38 @@ class DetalleResumen extends StatelessWidget {
     );
   }
 
-  Widget _buildMetricToggle() {
+  Widget _buildInvestmentToggle() {
     return Container(
-      height: 28,
+      height: 26,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: AnalyticsPalette.track,
         borderRadius: BorderRadius.circular(7),
         border: Border.all(color: AnalyticsPalette.border, width: 0.8),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildToggleOption(0, 'Material'),
-          _buildToggleOption(1, 'Piezas'),
-        ],
+      child: FittedBox(
+        alignment: Alignment.centerLeft,
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildInvestmentOption(0, 'Filamento'),
+            _buildInvestmentOption(1, 'Consumibles'),
+            _buildInvestmentOption(2, 'Ambos'),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildToggleOption(int index, String label) {
-    final isSelected = metricIndex == index;
+  Widget _buildInvestmentOption(int index, String label) {
+    final isSelected = investmentTypeIndex == index;
     return InkWell(
-      onTap: () => onMetricChanged(index),
+      key: ValueKey('analytics_investment_type_$index'),
+      onTap: () => onInvestmentTypeChanged(index),
       borderRadius: BorderRadius.circular(5),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(
           color: isSelected
               ? AnalyticsPalette.segmentActiveBg
@@ -1191,7 +1239,7 @@ class DetalleResumen extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: 11,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
             color: isSelected
                 ? AnalyticsPalette.textPrimary

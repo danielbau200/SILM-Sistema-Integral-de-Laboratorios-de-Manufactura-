@@ -29,6 +29,121 @@ import 'word_inventory_exporter.dart';
 String _joinUrgencyDescription(String type, String details) =>
     details.trim().isEmpty ? type.trim() : '${type.trim()}, ${details.trim()}';
 
+class MaterialOrderInvestment {
+  const MaterialOrderInvestment({
+    required this.createdAt,
+    required this.batchId,
+    required this.itemCount,
+    required this.filamentCost,
+    required this.consumablesCost,
+  });
+
+  final DateTime createdAt;
+  final String batchId;
+  final int itemCount;
+  final double filamentCost;
+  final double consumablesCost;
+}
+
+final ValueNotifier<int> materialOrdersRevision = ValueNotifier<int>(0);
+
+Future<List<MaterialOrderInvestment>> loadMaterialOrderInvestments({
+  bool includeTemporaryDemoOrders = false,
+}) async {
+  const storageKey = 'pedido_materiales_widget_v1';
+  final preferences = await SharedPreferences.getInstance();
+  final saved = preferences.getString(storageKey);
+  final investments = <MaterialOrderInvestment>[];
+  if (saved != null) {
+    final decoded = jsonDecode(saved);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException(
+        'El contenido guardado de pedidos no es válido.',
+      );
+    }
+    final savedOrders = decoded['orders'];
+    if (savedOrders != null && savedOrders is! List) {
+      throw const FormatException('La lista de pedidos guardada no es válida.');
+    }
+    for (final savedOrder in savedOrders as List? ?? const []) {
+      if (savedOrder is! Map<String, dynamic>) {
+        throw const FormatException('Se encontró un pedido no válido.');
+      }
+      final order = _MaterialOrder.fromJson(savedOrder);
+      final createdAt = order.createdAt;
+      if (createdAt == null ||
+          order.id.startsWith('demo-order-') ||
+          order.effectiveBatchId.startsWith('demo-order-')) {
+        continue;
+      }
+      final itemCount =
+          (order.isConsumableOnly || order.material.trim().isEmpty ? 0 : 1) +
+              order.consumableRequests.length;
+      investments.add(MaterialOrderInvestment(
+        createdAt: createdAt,
+        batchId: order.effectiveBatchId,
+        itemCount: itemCount > 0 ? itemCount : 1,
+        filamentCost:
+            !order.isConsumableOnly && order.material.trim().isNotEmpty
+                ? order.cost
+                : 0,
+        consumablesCost: order.consumableRequests.fold(
+          0.0,
+          (total, request) => total + request.cost,
+        ),
+      ));
+    }
+  }
+  if (includeTemporaryDemoOrders) {
+    final now = DateTime.now();
+    investments.addAll([
+      MaterialOrderInvestment(
+        createdAt: now.subtract(const Duration(days: 1)),
+        batchId: 'demo-order-batch-filament',
+        itemCount: 1,
+        filamentCost: 320,
+        consumablesCost: 0,
+      ),
+      MaterialOrderInvestment(
+        createdAt: now.subtract(const Duration(days: 2)),
+        batchId: 'demo-order-batch-filament',
+        itemCount: 1,
+        filamentCost: 420,
+        consumablesCost: 0,
+      ),
+      MaterialOrderInvestment(
+        createdAt: now.subtract(const Duration(days: 3)),
+        batchId: 'demo-order-batch-filament',
+        itemCount: 1,
+        filamentCost: 390,
+        consumablesCost: 0,
+      ),
+      MaterialOrderInvestment(
+        createdAt: now.subtract(const Duration(hours: 8)),
+        batchId: 'demo-order-batch-consumables',
+        itemCount: 1,
+        filamentCost: 0,
+        consumablesCost: 180,
+      ),
+      MaterialOrderInvestment(
+        createdAt: now.subtract(const Duration(hours: 6)),
+        batchId: 'demo-order-batch-consumables',
+        itemCount: 1,
+        filamentCost: 0,
+        consumablesCost: 270,
+      ),
+      MaterialOrderInvestment(
+        createdAt: now.subtract(const Duration(hours: 4)),
+        batchId: 'demo-order-batch-consumables',
+        itemCount: 1,
+        filamentCost: 0,
+        consumablesCost: 95,
+      ),
+    ]);
+  }
+  return investments;
+}
+
 class PedidoMaterialesWidget extends StatefulWidget {
   final bool embedded;
   final bool loadTemporaryDemoOrders;
@@ -146,6 +261,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
   }
 
   void _notifyOrdersChanged() {
+    materialOrdersRevision.value++;
     widget.onOrdersChanged?.call();
   }
 

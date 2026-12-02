@@ -1,49 +1,15 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
-import 'package:archive/archive.dart';
 import 'package:excel/excel.dart' as excel_pkg;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
-import 'package:xml/xml.dart';
 import 'institutional_settings.dart';
 import 'theme.dart';
-
-class _WordPreviewBlock {
-  final String? paragraph;
-  final List<List<String>>? table;
-
-  const _WordPreviewBlock.paragraph(this.paragraph) : table = null;
-  const _WordPreviewBlock.table(this.table) : paragraph = null;
-}
-
-class _WordPreviewData {
-  final List<String> header;
-  final List<_WordPreviewBlock> blocks;
-  final Uint8List? pageArtwork;
-  final List<PdfRaster>? renderedPages;
-
-  const _WordPreviewData({
-    required this.header,
-    required this.blocks,
-    required this.pageArtwork,
-    this.renderedPages,
-  });
-}
 
 class _ExcelPreviewData {
   final String sheetName;
   final List<List<String>> rows;
 
   const _ExcelPreviewData({required this.sheetName, required this.rows});
-}
-
-Iterable<XmlElement> _elementsNamed(XmlNode node, String localName) {
-  return node.descendants
-      .whereType<XmlElement>()
-      .where((element) => element.name.local == localName);
 }
 
 class InstitutionalSettingsDialog extends StatefulWidget {
@@ -76,16 +42,11 @@ class _InstitutionalSettingsDialogState
   final _lemaCtrl = TextEditingController();
 
   bool _loading = true;
-  // La automatización COM de Word puede bloquear la vista previa si Office
-  // abre un diálogo oculto; el render XML funciona sin procesos externos.
-  final bool _renderWordWithOffice = false;
   bool _settingsLoadStarted = false;
   String? _customWordName;
   String? _customExcelName;
   double _previewZoom = 1;
   int _previewTemplate = 0;
-  Timer? _wordPreviewDebounce;
-  Future<_WordPreviewData>? _wordPreviewFuture;
   Future<_ExcelPreviewData>? _excelPreviewFuture;
 
   @override
@@ -111,286 +72,9 @@ class _InstitutionalSettingsDialogState
         _lemaCtrl.text = inst.lema;
         _customWordName = inst.customWordName;
         _customExcelName = inst.customExcelName;
-        _wordPreviewFuture = _loadWordPreview();
         _excelPreviewFuture = _loadExcelPreview();
         _loading = false;
       });
-    }
-  }
-
-  Future<_WordPreviewData> _loadWordPreview() async {
-    final bytes = await InstitutionalSettings.instance.getWordTemplateBytes();
-    if (_renderWordWithOffice) {
-      final adjustedBytes = _applyInstitutionalValues(bytes);
-      final pdfBytes = await _convertWordToPdf(adjustedBytes);
-      final pages = <PdfRaster>[];
-      await for (final page in Printing.raster(pdfBytes, dpi: 120)) {
-        pages.add(page);
-      }
-      if (pages.isEmpty) {
-        throw StateError('Word no devolvió páginas para la vista previa.');
-      }
-      return _WordPreviewData(
-        header: const [],
-        blocks: const [],
-        pageArtwork: null,
-        renderedPages: pages,
-      );
-    }
-
-    final archive = ZipDecoder().decodeBytes(bytes);
-    final documentFile = archive.files
-        .where((file) => file.name == 'word/document.xml')
-        .firstOrNull;
-    if (documentFile == null) {
-      throw const FormatException(
-        'La plantilla Word no contiene word/document.xml.',
-      );
-    }
-
-    final document = XmlDocument.parse(
-      utf8.decode(documentFile.content as List<int>),
-    );
-    final body = _elementsNamed(document, 'body').firstOrNull;
-    if (body == null) {
-      throw const FormatException('La plantilla Word no contiene un cuerpo.');
-    }
-
-    final blocks = <_WordPreviewBlock>[];
-    for (final element in body.childElements) {
-      if (element.name.local == 'p') {
-        final text = _elementsNamed(element, 't')
-            .map((node) => node.innerText)
-            .join()
-            .trim();
-        if (text.isNotEmpty) {
-          blocks.add(_WordPreviewBlock.paragraph(text));
-        }
-      } else if (element.name.local == 'tbl') {
-        final rows = _elementsNamed(element, 'tr')
-            .map((row) {
-              return _elementsNamed(row, 'tc').map((cell) {
-                return _elementsNamed(cell, 't')
-                    .map((node) => node.innerText)
-                    .join()
-                    .trim();
-              }).toList();
-            })
-            .where((row) => row.any((cell) => cell.isNotEmpty))
-            .toList();
-        if (rows.isNotEmpty) {
-          blocks.add(_WordPreviewBlock.table(rows));
-        }
-      }
-    }
-
-    final header = <String>[];
-    Uint8List? pageArtwork;
-    final headerFile = archive.files
-        .where((file) =>
-            file.name.startsWith('word/header') && file.name.endsWith('.xml'))
-        .firstOrNull;
-    if (headerFile != null) {
-      final headerDocument = XmlDocument.parse(
-        utf8.decode(headerFile.content as List<int>),
-      );
-      for (final node in _elementsNamed(headerDocument, 't')) {
-        final text = node.innerText.trim();
-        if (text.isNotEmpty && !header.contains(text)) {
-          header.add(text);
-        }
-      }
-
-      final headerName = headerFile.name.split('/').last;
-      final relationshipsName =
-          'word/_rels/${headerName.replaceFirst('.xml', '.xml.rels')}';
-      final relationshipsFile = archive.files
-          .where((file) => file.name == relationshipsName)
-          .firstOrNull;
-      final imageId = _elementsNamed(headerDocument, 'blip')
-          .map((element) => element.getAttribute(
-                'embed',
-                namespace:
-                    'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
-              ))
-          .whereType<String>()
-          .firstOrNull;
-      if (relationshipsFile != null && imageId != null) {
-        final relationships = XmlDocument.parse(
-          utf8.decode(relationshipsFile.content as List<int>),
-        );
-        final imageTarget = _elementsNamed(relationships, 'Relationship')
-            .where((element) => element.getAttribute('Id') == imageId)
-            .map((element) => element.getAttribute('Target'))
-            .whereType<String>()
-            .firstOrNull;
-        if (imageTarget != null) {
-          final imagePath = imageTarget.startsWith('/')
-              ? imageTarget.substring(1)
-              : 'word/$imageTarget';
-          final imageFile =
-              archive.files.where((file) => file.name == imagePath).firstOrNull;
-          if (imageFile != null) {
-            pageArtwork = Uint8List.fromList(imageFile.content as List<int>);
-          }
-        }
-      }
-    }
-
-    return _WordPreviewData(
-      header: header,
-      blocks: blocks,
-      pageArtwork: pageArtwork,
-    );
-  }
-
-  Uint8List _applyInstitutionalValues(Uint8List bytes) {
-    final archive = ZipDecoder().decodeBytes(bytes);
-    final documentFile = archive.files
-        .where((file) => file.name == 'word/document.xml')
-        .firstOrNull;
-    if (documentFile == null) {
-      throw const FormatException(
-        'La plantilla Word no contiene word/document.xml.',
-      );
-    }
-
-    final replacements = <String, String>{
-      InstitutionalSettings.defaultDirectorName: _directorCtrl.text,
-      InstitutionalSettings.defaultDirectorRole: _directorRoleCtrl.text,
-      InstitutionalSettings.defaultEncargadoName: _encargadoCtrl.text,
-      InstitutionalSettings.defaultEncargadoRole: _encargadoRoleCtrl.text,
-      InstitutionalSettings.defaultRemitenteName: _remitenteCtrl.text,
-      InstitutionalSettings.defaultRemitenteRole: _remitenteRoleCtrl.text,
-      InstitutionalSettings.defaultDepartment: _departmentCtrl.text,
-    };
-
-    final textFiles = archive.files.where((file) {
-      return file.name == 'word/document.xml' ||
-          (file.name.startsWith('word/header') && file.name.endsWith('.xml'));
-    }).toList();
-    for (final file in textFiles) {
-      final document = XmlDocument.parse(
-        utf8.decode(file.content as List<int>),
-      );
-      var documentChanged = false;
-      for (final paragraph in _elementsNamed(document, 'p')) {
-        final textNodes = _elementsNamed(paragraph, 't').toList();
-        if (textNodes.isEmpty) continue;
-
-        final originalText = textNodes.map((node) => node.innerText).join();
-        var updatedText = originalText;
-        for (final replacement in replacements.entries) {
-          updatedText = updatedText.replaceAll(
-            replacement.key,
-            replacement.value.trim(),
-          );
-        }
-        if (updatedText == originalText) continue;
-
-        textNodes.first.children
-          ..clear()
-          ..add(XmlText(updatedText));
-        textNodes.first.setAttribute(
-          'space',
-          'preserve',
-          namespace: 'http://www.w3.org/XML/1998/namespace',
-        );
-        for (final node in textNodes.skip(1)) {
-          node.children.clear();
-        }
-        documentChanged = true;
-      }
-
-      if (documentChanged) {
-        archive.removeFile(file);
-        final xmlBytes = utf8.encode(document.toXmlString());
-        archive.addFile(ArchiveFile(file.name, xmlBytes.length, xmlBytes));
-      }
-    }
-
-    final encoded = ZipEncoder().encode(archive);
-    if (encoded == null) {
-      throw StateError('No se pudo reconstruir la plantilla Word.');
-    }
-    return Uint8List.fromList(encoded);
-  }
-
-  Future<Uint8List> _convertWordToPdf(Uint8List docxBytes) async {
-    final directory = await Directory.systemTemp.createTemp(
-      'silm_word_preview_',
-    );
-    final docxFile = File('${directory.path}\\template.docx');
-    final pdfFile = File('${directory.path}\\template.pdf');
-    const script = r'''
-$SourcePath = $env:SILM_WORD_SOURCE
-$PdfPath = $env:SILM_WORD_PDF
-$ErrorActionPreference = 'Stop'
-$word = $null
-$document = $null
-try {
-  $word = New-Object -ComObject Word.Application
-  $word.Visible = $false
-  $word.DisplayAlerts = 0
-  $word.AutomationSecurity = 3
-  $word.Options.UpdateLinksAtOpen = $false
-  $document = $word.Documents.Open($SourcePath, $false, $true, $false)
-  $document.ExportAsFixedFormat($PdfPath, 17)
-} finally {
-  try {
-    if ($null -ne $document) { $document.Close(0) }
-  } finally {
-    if ($null -ne $document) {
-      [void][Runtime.InteropServices.Marshal]::ReleaseComObject($document)
-    }
-    if ($null -ne $word) {
-      try { $word.Quit() } finally {
-        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($word)
-      }
-    }
-  }
-}
-if (!(Test-Path -LiteralPath $PdfPath)) {
-  throw 'Word terminó sin generar el PDF de vista previa.'
-}
-''';
-
-    try {
-      await docxFile.writeAsBytes(docxBytes);
-      final arguments = [
-        '-NoProfile',
-        '-NonInteractive',
-        '-STA',
-        '-WindowStyle',
-        'Hidden',
-        '-Command',
-        script,
-      ];
-      final result = await Process.run(
-        'powershell.exe',
-        arguments,
-        environment: {
-          'SILM_WORD_SOURCE': docxFile.path,
-          'SILM_WORD_PDF': pdfFile.path,
-        },
-      );
-      if (result.exitCode != 0) {
-        throw ProcessException(
-          'powershell.exe',
-          arguments,
-          '${result.stdout}\n${result.stderr}',
-          result.exitCode,
-        );
-      }
-      if (!await pdfFile.exists()) {
-        throw FileSystemException(
-          'Word no generó el PDF de vista previa.',
-          pdfFile.path,
-        );
-      }
-      return await pdfFile.readAsBytes();
-    } finally {
-      await directory.delete(recursive: true);
     }
   }
 
@@ -417,20 +101,11 @@ if (!(Test-Path -LiteralPath $PdfPath)) {
     _remitenteRoleCtrl.dispose();
     _departmentCtrl.dispose();
     _lemaCtrl.dispose();
-    _wordPreviewDebounce?.cancel();
     super.dispose();
   }
 
   void _handleInputChanged() {
     setState(() {});
-    if (!_renderWordWithOffice) return;
-
-    _wordPreviewDebounce?.cancel();
-    _wordPreviewDebounce = Timer(const Duration(milliseconds: 600), () {
-      if (mounted) {
-        setState(() => _wordPreviewFuture = _loadWordPreview());
-      }
-    });
   }
 
   Future<void> _saveData() async {
@@ -475,7 +150,6 @@ if (!(Test-Path -LiteralPath $PdfPath)) {
     if (mounted) {
       setState(() {
         _customWordName = file.name;
-        _wordPreviewFuture = _loadWordPreview();
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -514,7 +188,6 @@ if (!(Test-Path -LiteralPath $PdfPath)) {
     if (mounted) {
       setState(() {
         _customWordName = null;
-        _wordPreviewFuture = _loadWordPreview();
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1028,143 +701,60 @@ if (!(Test-Path -LiteralPath $PdfPath)) {
   }
 
   Widget _buildWordPreviewContent() {
-    if (_customWordName == null) {
-      return const Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.description_outlined, size: 48),
-          SizedBox(height: 8),
-          Text(
-            'Formato institucional',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          Text(
-            'El documento Word conserva el formato y se genera con los datos actuales.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 10),
-          ),
-        ],
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth
+            ? constraints.maxWidth < 420
+                ? constraints.maxWidth
+                : 420.0
+            : 420.0;
+        final height =
+            constraints.hasBoundedHeight ? constraints.maxHeight : 640.0;
 
-    return FutureBuilder<_WordPreviewData>(
-      future: _wordPreviewFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return _previewError(
-              'No se pudo leer la plantilla Word', snapshot.error);
-        }
-        final data = snapshot.data;
-        if (data == null) {
-          return _previewError(
-            'No se pudo leer la plantilla Word',
-            StateError('La plantilla no devolvió datos.'),
-          );
-        }
-        if (data.renderedPages != null) {
-          return _buildRenderedWordPages(data.renderedPages!);
-        }
-        return _buildWordPage(data);
-      },
-    );
-  }
-
-  Widget _buildRenderedWordPages(List<PdfRaster> pages) {
-    return ListView.builder(
-      itemCount: pages.length,
-      itemBuilder: (context, index) {
-        final page = pages[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: AspectRatio(
-            aspectRatio: page.width / page.height,
-            child: Image(
-              image: PdfRasterImage(page),
-              fit: BoxFit.contain,
+        return SizedBox(
+          width: width,
+          height: height,
+          child: Container(
+            key: const ValueKey('institutional_word_template_preview'),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFE2E5EA)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x1A000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: Image.asset(
+                        'assets/inventory_template_reference.png',
+                        key:
+                            const ValueKey('institutional_word_template_image'),
+                      ),
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  child: Text(
+                    'Muestra del formato original. Los datos actuales se aplican al generar el documento Word.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 10),
+                  ),
+                ),
+              ],
             ),
           ),
         );
       },
-    );
-  }
-
-  Widget _buildWordPage(_WordPreviewData data) {
-    const blue = Color(0xFF123D7A);
-    final children = <Widget>[
-      if (data.header.isNotEmpty)
-        Column(
-          children: [
-            for (final line in data.header)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  _previewText(line),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: blue,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            const Divider(color: blue, thickness: 1),
-          ],
-        ),
-      for (final block in data.blocks)
-        if (block.paragraph != null)
-          _wordParagraph(block.paragraph!)
-        else if (block.table != null)
-          _wordTable(block.table!),
-    ];
-
-    return Container(
-      width: 420,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE2E5EA)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 8,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (data.pageArtwork != null)
-            Image.memory(
-              data.pageArtwork!,
-              fit: BoxFit.fill,
-              errorBuilder: (context, error, stackTrace) => Align(
-                alignment: Alignment.topCenter,
-                child: Container(
-                  margin: const EdgeInsets.all(8),
-                  padding: const EdgeInsets.all(6),
-                  color: Colors.white,
-                  child: Text(
-                    'No se pudo cargar el gráfico de la plantilla: $error',
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontSize: 8,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1198,84 +788,6 @@ if (!(Test-Path -LiteralPath $PdfPath)) {
           InstitutionalSettings.defaultDepartment,
           _departmentCtrl.text,
         );
-  }
-
-  Widget _wordParagraph(String text) {
-    final trimmed = text.trim();
-    final isSignature = trimmed == InstitutionalSettings.defaultEncargadoName ||
-        trimmed == InstitutionalSettings.defaultEncargadoRole;
-    final isSectionTitle = trimmed.startsWith('Material ');
-    final isTitle = trimmed.contains('OFICIO No.:') ||
-        trimmed.startsWith('ASUNTO:') ||
-        trimmed == 'PRESENTE.';
-
-    return Padding(
-      padding: EdgeInsets.only(
-        top: isSectionTitle ? 12 : 3,
-        bottom: isSectionTitle ? 4 : 2,
-      ),
-      child: Text(
-        _previewText(trimmed),
-        textAlign: isSignature ? TextAlign.center : TextAlign.left,
-        style: TextStyle(
-          color: isSectionTitle || isTitle
-              ? const Color(0xFF123D7A)
-              : const Color(0xFF202124),
-          fontSize: isSectionTitle ? 10 : 8.5,
-          fontWeight: isSectionTitle || isTitle || isSignature
-              ? FontWeight.w700
-              : FontWeight.normal,
-        ),
-      ),
-    );
-  }
-
-  Widget _wordTable(List<List<String>> rows) {
-    if (rows.isEmpty) return const SizedBox.shrink();
-    final columnCount = rows.fold<int>(
-      0,
-      (count, row) => row.length > count ? row.length : count,
-    );
-    final columnWidths = <int, TableColumnWidth>{
-      for (var index = 0; index < columnCount; index++)
-        index: FlexColumnWidth(index == columnCount - 1 ? 3 : 1),
-    };
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Table(
-        border: TableBorder.all(color: const Color(0xFF9AA4B2), width: 0.5),
-        columnWidths: columnWidths,
-        children: [
-          for (var rowIndex = 0; rowIndex < rows.length; rowIndex++)
-            TableRow(
-              decoration: rowIndex == 0
-                  ? const BoxDecoration(color: Color(0xFFE8EEF7))
-                  : null,
-              children: List.generate(columnCount, (columnIndex) {
-                final value = columnIndex < rows[rowIndex].length
-                    ? _previewText(rows[rowIndex][columnIndex])
-                    : '';
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 3,
-                    vertical: 3,
-                  ),
-                  child: Text(
-                    value,
-                    style: TextStyle(
-                      color: const Color(0xFF202124),
-                      fontSize: rowIndex == 0 ? 6.5 : 6,
-                      fontWeight:
-                          rowIndex == 0 ? FontWeight.w700 : FontWeight.normal,
-                    ),
-                  ),
-                );
-              }),
-            ),
-        ],
-      ),
-    );
   }
 
   Widget _buildExcelPreviewContent() {
@@ -1428,7 +940,7 @@ if (!(Test-Path -LiteralPath $PdfPath)) {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Cuando la institución renueve los logos, membretes o formatos de entrega, puedes subir tus archivos Word y Excel aquí. La aplicación los usará automáticamente para rellenar los datos de inventario y consumos.',
+          'El reporte de inventario Word usa el formato oficial mostrado en la vista previa y conserva su membrete, logos y tablas. La plantilla Word personalizada se utiliza para las solicitudes de materiales; la de Excel, para el control de impresiones.',
           style: TextStyle(
             color: textSecondary,
             fontSize: 12.5,
@@ -1440,9 +952,9 @@ if (!(Test-Path -LiteralPath $PdfPath)) {
 
         // Tarjeta Word
         _templateCard(
-          title: 'Plantilla de Inventario en Word (.docx)',
+          title: 'Plantilla Word para Solicitudes de Materiales (.docx)',
           subtitle:
-              'Contiene membretes institucionales, tablas de material sellado/en uso y espacios de firmas.',
+              'La plantilla cargada se aplica a las solicitudes de materiales. El reporte de inventario usa siempre el formato oficial mostrado arriba.',
           customName: _customWordName,
           fileExtension: '.docx',
           onUpload: _pickWordTemplate,

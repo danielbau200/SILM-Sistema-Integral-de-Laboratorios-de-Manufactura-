@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class InstitutionalSettings {
+  static const String inventoryWordTemplateAsset =
+      'assets/INVENTARIO_LABORATORIO_3D_oct_dic1_reparado.docx';
+
   static const String _keyDirectorName = 'inst_director_name';
   static const String _keyDirectorRole = 'inst_director_role';
   static const String _keyRemitenteName = 'inst_remitente_name';

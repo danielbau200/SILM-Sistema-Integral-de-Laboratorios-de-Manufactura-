@@ -1408,6 +1408,124 @@ void main() {
     expect(copy.pieceType, 'brazo_robotico_v3.stl');
   });
 
+  testWidgets('Permite alternar entre inversión de filamento y consumibles',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final printVm = PrintViewModel(AppDatabase());
+    final inventoryVm = InventoryViewModel(AppDatabase());
+    addTearDown(printVm.dispose);
+    addTearDown(inventoryVm.dispose);
+    final preferences = await SharedPreferences.getInstance();
+    final orderDate = DateTime.now().toIso8601String();
+    await preferences.setString(
+      'pedido_materiales_widget_v1',
+      jsonEncode({
+        'orders': [
+          {
+            'id': 'test-filament-order',
+            'batchId': 'test-order-batch',
+            'createdAt': orderDate,
+            'link': '',
+            'material': 'PLA',
+            'color': 'Negro',
+            'urgency': 'Verde',
+            'urgencyType': 'Compra programada',
+            'urgencyDetails': '',
+            'consumables': [],
+            'consumableRequests': [],
+            'spoolGrams': 1000,
+            'usedGrams': null,
+            'cost': 300,
+            'isConsumableOnly': false,
+          },
+          {
+            'id': 'test-consumable-order',
+            'batchId': 'test-order-batch',
+            'createdAt': orderDate,
+            'link': '',
+            'material': '',
+            'color': '',
+            'urgency': 'Verde',
+            'urgencyType': 'Compra programada',
+            'urgencyDetails': '',
+            'consumables': ['Boquilla'],
+            'consumableRequests': [
+              {
+                'name': 'Boquilla',
+                'quantity': '2 piezas',
+                'link': null,
+                'urgency': 'Verde',
+                'urgencyType': 'Compra programada',
+                'urgencyDetails': '',
+                'cost': 100,
+              },
+            ],
+            'spoolGrams': null,
+            'usedGrams': null,
+            'cost': 0,
+            'isConsumableOnly': true,
+          },
+        ],
+      }),
+    );
+    addTearDown(() => preferences.remove('pedido_materiales_widget_v1'));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: voxelTheme(),
+        home: AnalyticsScreen(
+          vm: printVm,
+          inventoryVm: inventoryVm,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('PEDIDOS'), findsOneWidget);
+    expect(find.text('2 artículos'), findsOneWidget);
+    expect(find.textContaining('1 pedido'), findsOneWidget);
+
+    inventoryVm.inventoryItems = [
+      InventoryItem(
+        id: 'analytics-consumable-test',
+        material: 'Consumible',
+        color: 'Boquilla',
+        stockActual: 2,
+        stockInicial: 2,
+        price: 725,
+      ),
+    ];
+    inventoryVm.notifyListeners();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Suma de pedidos del periodo'), findsOneWidget);
+    expect(find.text('\$300.00'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('analytics_investment_type_1')),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('\$100.00'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('analytics_investment_type_2')),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('\$400.00'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('analytics_investment_type_0')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('\$300.00'), findsOneWidget);
+  });
+
   testWidgets(
       'Verifica filtro por semestres académicos en el análisis de producción',
       (WidgetTester tester) async {

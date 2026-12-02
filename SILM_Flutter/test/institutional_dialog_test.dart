@@ -14,7 +14,7 @@ void main() {
   });
 
   testWidgets(
-      'institutional settings show a generic Word preview and remain editable',
+      'institutional settings show the Word design reference and remain editable',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
 
@@ -37,8 +37,15 @@ void main() {
 
     expect(find.text('Vista Previa del Documento'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('Formato institucional'), findsOneWidget);
-    expect(find.textContaining('conserva el formato'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('institutional_word_template_preview')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('institutional_word_template_image')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Control Excel'));
     await tester.pumpAndSettle();
@@ -49,8 +56,8 @@ void main() {
 
     await tester.tap(find.text('Plantillas Word y Excel'));
     await tester.pumpAndSettle();
-    expect(
-        find.text('Plantilla de Inventario en Word (.docx)'), findsOneWidget);
+    expect(find.text('Plantilla Word para Solicitudes de Materiales (.docx)'),
+        findsOneWidget);
     expect(find.text('Vista Previa del Documento'), findsOneWidget);
 
     await tester.tap(find.text('Firmas y Oficio'));
@@ -61,6 +68,9 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'NOMBRE DE PRUEBA');
     await tester.pump();
 
-    expect(find.text('NOMBRE DE PRUEBA'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      'NOMBRE DE PRUEBA',
+    );
   });
 }

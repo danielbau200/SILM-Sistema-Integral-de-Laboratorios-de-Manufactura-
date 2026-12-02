@@ -125,6 +125,8 @@ void main() {
       find.byKey(ValueKey('inventory_item_menu_${savedConsumable.id}')),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Ajustar peso / Báscula'), findsNothing);
+    expect(find.text('Eliminar consumible'), findsOneWidget);
     expect(find.text('Editar consumible'), findsOneWidget);
     await tester.tap(find.text('Editar consumible'));
     await tester.pumpAndSettle();
