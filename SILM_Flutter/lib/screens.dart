@@ -12718,7 +12718,6 @@ class _InventoryState extends State<InventoryScreen> {
   String statusFilter = 'Todos'; // 'Todos', 'Activos', 'Bajo', 'Agotados'
   String materialFilter = 'Todos';
   int inventoryView = 0;
-  bool _showConsumablesOnly = false;
 
   @override
   void initState() {
@@ -12961,9 +12960,24 @@ class _InventoryState extends State<InventoryScreen> {
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: vm,
         builder: (_, __) {
-          final items = vm.inventoryItems.where((i) {
-            if (_showConsumablesOnly && !i.isConsumable) return false;
+          final filamentMaterials = vm.inventoryItems
+              .where((x) => !x.isConsumable)
+              .map((x) => x.material)
+              .toSet()
+              .toList();
+          final availableMaterials = <String>[
+            'Todos',
+            'Carretes',
+            'Consumibles',
+            ...filamentMaterials,
+          ];
+          final effectiveMaterialFilter =
+              availableMaterials.contains(materialFilter)
+                  ? materialFilter
+                  : 'Todos';
+          final isConsumablesView = effectiveMaterialFilter == 'Consumibles';
 
+          final items = vm.inventoryItems.where((i) {
             // Filtro de búsqueda
             if (search.trim().isNotEmpty) {
               final q = search.trim().toLowerCase();
@@ -12982,18 +12996,19 @@ class _InventoryState extends State<InventoryScreen> {
             if (statusFilter == 'Bajo stock' && !i.isLowStock) return false;
             if (statusFilter == 'Agotados' && !i.isDepleted) return false;
 
-            // Filtro por Material
-            if (materialFilter != 'Todos' && i.material != materialFilter) {
-              return false;
+            // Filtro por Material (Todos, Carretes, Consumibles o filamento específico)
+            if (effectiveMaterialFilter == 'Carretes') {
+              if (i.isConsumable) return false;
+            } else if (effectiveMaterialFilter == 'Consumibles') {
+              if (!i.isConsumable) return false;
+            } else if (effectiveMaterialFilter != 'Todos') {
+              if (i.isConsumable || i.material != effectiveMaterialFilter) {
+                return false;
+              }
             }
 
             return true;
           }).toList();
-
-          final availableMaterials = [
-            'Todos',
-            ...vm.inventoryItems.map((x) => x.material).toSet(),
-          ];
 
           return Scaffold(
             appBar: darkAppBar(
@@ -13036,64 +13051,129 @@ class _InventoryState extends State<InventoryScreen> {
                 const SizedBox(width: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: ElevatedButton.icon(
-                    key: const ValueKey('new_consumable_button'),
-                    onPressed: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ConsumableTemplateScreen(vm: vm),
-                      ),
+                  child: PopupMenuButton<String>(
+                    key: const ValueKey('new_material_button'),
+                    tooltip: 'Agregar nuevo material',
+                    color: surfaceCard,
+                    elevation: 12,
+                    constraints:
+                        const BoxConstraints(minWidth: 260, maxWidth: 320),
+                    offset: const Offset(0, 42),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(color: borderSubtle, width: 0.8),
                     ),
-                    icon: const Icon(Icons.add_rounded,
-                        size: 18, color: Colors.white),
-                    label: const Text(
-                      'Nuevo Consumible',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                    onSelected: (choice) {
+                      if (choice == 'spool') {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AddProductScreen(vm: vm),
+                          ),
+                        );
+                      } else if (choice == 'consumable') {
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ConsumableTemplateScreen(vm: vm),
+                          ),
+                        );
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem<String>(
+                        key: const ValueKey('new_spool_option'),
+                        value: 'spool',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.donut_large_rounded,
+                                size: 16, color: accentPetrol),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Nuevo Carrete',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Bobina de filamento (PLA, PETG, ABS...)',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 0),
-                      backgroundColor: accentPetrol,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
+                      const PopupMenuDivider(height: 1),
+                      PopupMenuItem<String>(
+                        key: const ValueKey('new_consumable_option'),
+                        value: 'consumable',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.build_circle_outlined,
+                                size: 16, color: accentPetrol),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Nuevo Consumible',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Boquillas, adhesivos y refacciones',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: accentPetrol,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: ElevatedButton.icon(
-                    key: const ValueKey('new_spool_button'),
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => AddProductScreen(vm: vm),
-                      ),
-                    ),
-                    icon: const Icon(Icons.add_rounded,
-                        size: 18, color: Colors.white),
-                    label: const Text(
-                      'Nuevo Carrete',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 0),
-                      backgroundColor: accentPetrol,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.add_rounded, size: 18, color: Colors.white),
+                          SizedBox(width: 6),
+                          Text(
+                            'Nuevo Material',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          SizedBox(width: 4),
+                          Icon(Icons.keyboard_arrow_down_rounded,
+                              size: 16, color: Colors.white),
+                        ],
                       ),
                     ),
                   ),
@@ -13115,9 +13195,11 @@ class _InventoryState extends State<InventoryScreen> {
                   // Barra de Búsqueda y Filtros Unificada (1 sola fila limpia de 38px)
                   Row(
                     children: [
-                      // Buscador estilo macOS
+                      // Buscador estilo macOS (mitad del espacio disponible)
                       Expanded(
+                        flex: 1,
                         child: SizedBox(
+                          key: const ValueKey('inventory_search_box'),
                           height: 38,
                           child: TextField(
                             controller: _searchCtrl,
@@ -13128,7 +13210,7 @@ class _InventoryState extends State<InventoryScreen> {
                               fontFamily: '-apple-system',
                             ),
                             decoration: InputDecoration(
-                              hintText: _showConsumablesOnly
+                              hintText: isConsumablesView
                                   ? 'Buscar consumible, marca o ubicación...'
                                   : 'Buscar por material, color, marca o ubicación...',
                               hintStyle: TextStyle(
@@ -13169,62 +13251,89 @@ class _InventoryState extends State<InventoryScreen> {
                           ),
                         ),
                       ),
+                      const Spacer(flex: 1),
                       const SizedBox(width: 10),
 
                       // Filtro Material Dropdown
                       _buildToolbarDropdown(
+                        key: const ValueKey('inventory_material_filter'),
                         prefixLabel: 'Material:',
-                        value: materialFilter,
+                        value: effectiveMaterialFilter,
                         items: availableMaterials,
+                        dividersBefore: {
+                          'Carretes',
+                          if (filamentMaterials.isNotEmpty)
+                            filamentMaterials.first,
+                        },
                         onChanged: (val) {
                           if (val != null) setState(() => materialFilter = val);
                         },
                       ),
                       const SizedBox(width: 8),
 
-                      // Filtro Estado Dropdown
-                      _buildToolbarDropdown(
-                        prefixLabel: 'Estado:',
-                        value: statusFilter,
-                        items: const [
-                          'Todos',
-                          'En uso',
-                          'Sellado',
-                          'Bajo stock',
-                          'Agotados'
-                        ],
-                        onChanged: (val) {
-                          if (val != null) setState(() => statusFilter = val);
-                        },
-                      ),
-                      const SizedBox(width: 10),
-                      FilterChip(
-                        key: const ValueKey('inventory_consumables_filter'),
-                        selected: _showConsumablesOnly,
-                        onSelected: (selected) => setState(() {
-                          _showConsumablesOnly = selected;
-                          if (selected) materialFilter = 'Todos';
-                        }),
-                        avatar: Icon(
-                          Icons.build_circle_outlined,
-                          size: 16,
-                          color: _showConsumablesOnly
-                              ? Colors.white
-                              : textSecondary,
+                      // Filtro de Estados (solo iconos con etiqueta tooltip)
+                      Container(
+                        key: const ValueKey('inventory_status_filter'),
+                        height: 38,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: surfaceElevated,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: borderSubtle),
                         ),
-                        label: const Text('Consumibles'),
-                        labelStyle: TextStyle(
-                          color: _showConsumablesOnly
-                              ? Colors.white
-                              : textSecondary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildViewSegmentButton(
+                              key: const ValueKey('inventory_status_todos'),
+                              icon: Icons.apps_rounded,
+                              tooltip: 'Todos',
+                              isSelected: statusFilter == 'Todos',
+                              onTap: () =>
+                                  setState(() => statusFilter = 'Todos'),
+                            ),
+                            const SizedBox(width: 2),
+                            _buildViewSegmentButton(
+                              key: const ValueKey('inventory_status_en_uso'),
+                              icon: Icons.play_circle_outline_rounded,
+                              tooltip: 'En uso',
+                              isSelected: statusFilter == 'En uso',
+                              onTap: () =>
+                                  setState(() => statusFilter = 'En uso'),
+                            ),
+                            const SizedBox(width: 2),
+                            _buildViewSegmentButton(
+                              key: const ValueKey('inventory_status_sellado'),
+                              icon: Icons.verified_outlined,
+                              tooltip: 'Sellado',
+                              isSelected: statusFilter == 'Sellado',
+                              activeColor: const Color(0xFF10B981),
+                              onTap: () =>
+                                  setState(() => statusFilter = 'Sellado'),
+                            ),
+                            const SizedBox(width: 2),
+                            _buildViewSegmentButton(
+                              key:
+                                  const ValueKey('inventory_status_bajo_stock'),
+                              icon: Icons.warning_amber_rounded,
+                              tooltip: 'Bajo stock',
+                              isSelected: statusFilter == 'Bajo stock',
+                              activeColor: const Color(0xFFF59E0B),
+                              onTap: () =>
+                                  setState(() => statusFilter = 'Bajo stock'),
+                            ),
+                            const SizedBox(width: 2),
+                            _buildViewSegmentButton(
+                              key: const ValueKey('inventory_status_agotados'),
+                              icon: Icons.block_rounded,
+                              tooltip: 'Agotados',
+                              isSelected: statusFilter == 'Agotados',
+                              activeColor: const Color(0xFFEF4444),
+                              onTap: () =>
+                                  setState(() => statusFilter = 'Agotados'),
+                            ),
+                          ],
                         ),
-                        selectedColor: accentPetrol,
-                        backgroundColor: surfaceCard,
-                        side: BorderSide(color: borderSubtle),
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
                       ),
                       const SizedBox(width: 8),
 
@@ -13283,11 +13392,11 @@ class _InventoryState extends State<InventoryScreen> {
                                 Text(
                                   search.isNotEmpty ||
                                           statusFilter != 'Todos' ||
-                                          materialFilter != 'Todos'
-                                      ? _showConsumablesOnly
+                                          effectiveMaterialFilter != 'Todos'
+                                      ? isConsumablesView
                                           ? 'No se encontraron consumibles con estos filtros'
                                           : 'No se encontraron carretes con estos filtros'
-                                      : _showConsumablesOnly
+                                      : isConsumablesView
                                           ? 'No hay consumibles registrados'
                                           : 'No hay carretes registrados',
                                   style: TextStyle(
@@ -13424,29 +13533,24 @@ class _InventoryState extends State<InventoryScreen> {
       );
 
   Widget _buildToolbarDropdown({
+    Key? key,
     required String prefixLabel,
     required String value,
     required List<String> items,
     required ValueChanged<String?> onChanged,
+    Set<String>? dividersBefore,
   }) {
     final safeValue = items.contains(value) ? value : items.first;
-    final isEstado = prefixLabel.toLowerCase().contains('estado');
 
     IconData iconFor(String opt) {
-      if (opt == 'Todos') {
-        return isEstado ? Icons.filter_list_rounded : Icons.category_outlined;
-      }
-      if (isEstado) {
-        if (opt == 'En uso') return Icons.play_circle_outline_rounded;
-        if (opt == 'Sellado') return Icons.verified_outlined;
-        if (opt == 'Bajo stock') return Icons.warning_amber_rounded;
-        if (opt == 'Agotados') return Icons.block_rounded;
-        return Icons.circle_outlined;
-      }
+      if (opt == 'Todos') return Icons.category_outlined;
+      if (opt == 'Carretes') return Icons.donut_large_rounded;
+      if (opt == 'Consumibles') return Icons.build_circle_outlined;
       return Icons.layers_rounded;
     }
 
     return SilmPopupDropdown<String>(
+      key: key,
       value: safeValue,
       defaultValue: items.first,
       highlightWhenNotDefault: true,
@@ -13458,21 +13562,28 @@ class _InventoryState extends State<InventoryScreen> {
           value: opt,
           label: opt,
           icon: iconFor(opt),
-          dividerBefore: opt != items.first && items.indexOf(opt) == 1,
+          dividerBefore: dividersBefore != null
+              ? dividersBefore.contains(opt)
+              : (opt != items.first && items.indexOf(opt) == 1),
         );
       }).toList(),
     );
   }
 
   Widget _buildViewSegmentButton({
+    Key? key,
     required IconData icon,
     required String tooltip,
     required bool isSelected,
     required VoidCallback onTap,
+    Color? activeColor,
   }) {
+    final effectiveActive = activeColor ?? accentPetrol;
     return Tooltip(
       message: tooltip,
+      waitDuration: const Duration(milliseconds: 180),
       child: InkWell(
+        key: key,
         onTap: onTap,
         borderRadius: BorderRadius.circular(7),
         child: AnimatedContainer(
@@ -13498,7 +13609,7 @@ class _InventoryState extends State<InventoryScreen> {
           child: Icon(
             icon,
             size: 16,
-            color: isSelected ? accentPetrol : textSecondary,
+            color: isSelected ? effectiveActive : textSecondary,
           ),
         ),
       ),

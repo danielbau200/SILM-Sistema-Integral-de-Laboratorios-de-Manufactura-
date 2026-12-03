@@ -41,9 +41,33 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester
-        .tap(find.byKey(const ValueKey('inventory_consumables_filter')));
-    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('inventory_consumables_filter')),
+        findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('inventory_material_filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Carretes').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText && widget.text.toPlainText().contains('PLA'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('Boquilla de prueba'),
+      ),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('inventory_material_filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consumibles').last);
+    await tester.pumpAndSettle();
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -74,20 +98,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(consumableLogo, findsOneWidget);
 
-    final newConsumableButton =
-        find.byKey(const ValueKey('new_consumable_button'));
-    final newSpoolButton = find.byKey(const ValueKey('new_spool_button'));
-    expect(newConsumableButton, findsOneWidget);
-    expect(newSpoolButton, findsOneWidget);
+    expect(find.byKey(const ValueKey('inventory_status_filter')), findsOneWidget);
+    for (final label in ['Todos', 'En uso', 'Sellado', 'Bajo stock', 'Agotados']) {
+      expect(find.byTooltip(label), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('inventory_status_bajo_stock')));
+    await tester.pump();
+    expect(find.text('No se encontraron consumibles con estos filtros'),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('inventory_status_todos')));
+    await tester.pump();
+    expect(consumableLogo, findsOneWidget);
+
     expect(
-      tester.getTopLeft(newConsumableButton).dy,
-      closeTo(tester.getTopLeft(newSpoolButton).dy, 1),
-    );
-    expect(
-      tester.getBottomRight(newConsumableButton).dx,
-      lessThan(tester.getTopLeft(newSpoolButton).dx),
-    );
-    await tester.tap(newConsumableButton);
+        find.byKey(const ValueKey('new_consumable_button')), findsNothing);
+    expect(find.byKey(const ValueKey('new_spool_button')), findsNothing);
+    final newMaterialButton =
+        find.byKey(const ValueKey('new_material_button'));
+    expect(newMaterialButton, findsOneWidget);
+    await tester.tap(newMaterialButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('new_consumable_option')));
     await tester.pumpAndSettle();
     expect(find.byType(ConsumableTemplateScreen), findsOneWidget);
     expect(find.text('PLANTILLA DE CONSUMIBLE'), findsOneWidget);

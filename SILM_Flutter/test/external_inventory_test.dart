@@ -25,7 +25,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Nuevo Carrete'));
+    await tester.tap(find.byKey(const ValueKey('new_material_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('new_spool_option')));
     await tester.pumpAndSettle();
     expect(find.text('El filamento pertenece a una persona externa.'),
         findsNothing);
