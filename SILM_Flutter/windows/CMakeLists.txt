@@ -14,7 +14,9 @@ file(STRINGS "${SILM_FLUTTER_CONFIG}" SILM_FLUTTER_ROOT_LINE
 if(NOT SILM_FLUTTER_ROOT_LINE MATCHES "3\\.50\\.1")
   message(FATAL_ERROR
     "SILM Windows builds require Flutter 3.50.1 from this project's FVM SDK. "
-    "Run .fvm/versions/3.50.1/bin/flutter.bat instead of the global Flutter SDK.")
+    "Open SILM.code-workspace and select "
+    "'SILM: Windows (Debug, FVM 3.50.1)', or run "
+    ".fvm/versions/3.50.1/bin/flutter.bat instead of the global Flutter SDK.")
 endif()
 
 # The name of the executable created for the application. Change this to change

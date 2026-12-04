@@ -5,6 +5,7 @@ import 'package:silm/controllers.dart';
 import 'package:silm/database.dart';
 import 'package:silm/models.dart';
 import 'package:silm/screens.dart';
+import 'package:silm/theme.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -16,12 +17,18 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final previousDarkMode = isVoxelDarkMode;
+    addTearDown(() => setVoxelDarkMode(previousDarkMode));
+    setVoxelDarkMode(true);
 
     final db = AppDatabase();
     final vm = InventoryViewModel(db);
     addTearDown(vm.dispose);
     await tester.pumpWidget(
-      MaterialApp(home: InventoryScreen(vm: vm, isPinned: true)),
+      MaterialApp(
+        theme: voxelTheme(),
+        home: InventoryScreen(vm: vm, isPinned: true),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -72,6 +79,29 @@ void main() {
     final legacyMap = savedItem.toMap()..remove('externalOwner');
     expect(InventoryItem.fromMap(legacyMap).externalOwner, isEmpty);
     expect(find.text('EXTERNO'), findsOneWidget);
+
+    final spoolRing = find.byKey(
+      ValueKey('inventory_spool_color_ring_${savedItem.id}'),
+    );
+    expect(spoolRing, findsOneWidget);
+
+    Color ringBorderColor() =>
+        ((tester.widget<Container>(spoolRing).decoration! as BoxDecoration)
+                .border! as Border)
+            .top
+            .color;
+
+    expect(ringBorderColor(), Colors.white.withValues(alpha: 0.9));
+
+    setVoxelDarkMode(false);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: voxelTheme(),
+        home: InventoryScreen(vm: vm, isPinned: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(ringBorderColor(), Colors.black.withValues(alpha: 0.45));
 
     await tester.tap(find.byTooltip('Opciones de carrete'));
     await tester.pumpAndSettle();

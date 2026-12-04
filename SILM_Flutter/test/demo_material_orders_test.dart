@@ -139,7 +139,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('3 pedidos (7 ítems)'), findsOneWidget);
+    expect(find.text('3 pedidos (7 ítems)'), findsNothing);
     expect(find.text('Pedido real'), findsOneWidget);
   });
 }

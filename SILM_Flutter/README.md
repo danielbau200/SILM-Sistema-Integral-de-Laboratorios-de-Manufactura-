@@ -30,6 +30,13 @@ una ruta antigua que ya no existe, o al directorio anterior del proyecto, el
 script la reasigna; si apunta a otra ubicación existente, detiene la ejecución
 para no modificar una unidad válida.
 
+Para depurar, abre `SILM.code-workspace` o directamente la carpeta
+`SILM_Flutter` (no una carpeta padre como `proyectos`) y selecciona
+**SILM: Windows (Debug, FVM 3.50.1)** en Run and Debug. Así VS Code carga
+la configuración Dart del proyecto y usa su SDK FVM. También puedes ejecutar
+la tarea **Ejecutar Flutter Windows (Debug FVM 3.50.1)** desde Terminal > Run Task;
+esta es la tarea de compilación predeterminada (**Ctrl+Shift+B**).
+
 ## Comprobaciones
 
 ```powershell

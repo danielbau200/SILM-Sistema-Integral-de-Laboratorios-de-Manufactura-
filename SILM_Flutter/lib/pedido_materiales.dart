@@ -3831,12 +3831,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         ? (groupsMap[_selectedBatchId] ?? <_MaterialOrder>[])
         : <_MaterialOrder>[];
 
-    var totalTableItems = 0;
-    for (final order in _orders) {
-      if (!order.isConsumableOnly) totalTableItems++;
-      totalTableItems += order.consumableRequests.length;
-    }
-
     return Container(
       key: const ValueKey('material_orders_list'),
       decoration: BoxDecoration(
@@ -3883,6 +3877,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
           ),
           // Encabezado de la tarjeta
           Padding(
+            key: const ValueKey('material_orders_header'),
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
             child: Wrap(
               spacing: 8,
@@ -3910,53 +3905,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     letterSpacing: -0.2,
                   ),
                 ),
-                const Text(
-                  'Fecha',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Text(
-                  'Alertas',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Text(
-                  'Cantidad',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Text(
-                  'Precio',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (_orders.isNotEmpty) ...[
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB)
-                          .withValues(alpha: isDark ? 0.2 : 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${allBatchIds.length} ${allBatchIds.length == 1 ? "pedido" : "pedidos"} ($totalTableItems ítems)',
-                      style: const TextStyle(
-                        color: Color(0xFF2563EB),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -6193,22 +6141,6 @@ class _LoteDetalle extends StatelessWidget {
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: const Color(0xFF2563EB),
                       fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                OutlinedButton.icon(
-                  key: const ValueKey('batch_action_receive_consumables'),
-                  onPressed: onReceiveConsumables,
-                  icon: const Icon(Icons.inventory_2_outlined, size: 17),
-                  label: const Text('Agregar al inventario'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF059669),
-                    side:
-                        const BorderSide(color: Color(0xFF059669), width: 1.2),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                 ),

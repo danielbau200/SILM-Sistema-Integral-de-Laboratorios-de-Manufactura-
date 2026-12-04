@@ -33,6 +33,32 @@
 			}
 		},
 		{
+			"label": "Ejecutar Flutter Windows (Debug FVM 3.50.1)",
+			"type": "process",
+			"command": "${workspaceFolder}\\.fvm\\versions\\3.50.1\\bin\\flutter.bat",
+			"args": [
+				"run",
+				"--debug",
+				"-d",
+				"windows"
+			],
+			"options": {
+				"cwd": "V:\\${workspaceFolderBasename}"
+			},
+			"dependsOn": "Preparar proyecto Windows",
+			"dependsOrder": "sequence",
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			},
+			"problemMatcher": [],
+			"presentation": {
+				"reveal": "always",
+				"panel": "dedicated",
+				"showReuseMessage": false
+			}
+		},
+		{
 			"label": "Ejecutar Flutter Windows",
 			"type": "process",
 			"command": "${workspaceFolder}\\.fvm\\versions\\3.50.1\\bin\\flutter.bat",
@@ -47,10 +73,6 @@
 			},
 			"dependsOn": "Preparar proyecto Windows",
 			"dependsOrder": "sequence",
-			"group": {
-				"kind": "build",
-				"isDefault": true
-			},
 			"isBackground": true,
 			"problemMatcher": [],
 			"presentation": {

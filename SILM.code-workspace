@@ -3,5 +3,10 @@
     {
       "path": "SILM_Flutter"
     }
-  ]
+  ],
+  "settings": {
+    "terminal.integrated.env.windows": {
+      "PATH": "${workspaceFolder}\\.fvm\\versions\\3.50.1\\bin;${env:PATH}"
+    }
+  }
 }

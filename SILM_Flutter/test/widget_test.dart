@@ -1006,7 +1006,18 @@ void main() {
     ) as Map<String, dynamic>;
     final savedOrder = (savedOrders['orders'] as List).first as Map;
     expect(find.byKey(const ValueKey('material_orders_list')), findsOneWidget);
-    expect(find.text('Fecha'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('batch_action_receive_consumables')),
+      findsNothing,
+    );
+    final orderHeader = find.byKey(const ValueKey('material_orders_header'));
+    expect(orderHeader, findsOneWidget);
+    for (final headerLabel in ['Fecha', 'Alertas', 'Cantidad', 'Precio']) {
+      expect(
+        find.descendant(of: orderHeader, matching: find.text(headerLabel)),
+        findsNothing,
+      );
+    }
     expect(find.text('PLA'), findsOneWidget);
     expect(find.text('example.com'), findsOneWidget);
     expect(
@@ -1015,9 +1026,6 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Alertas'), findsOneWidget);
-    expect(find.text('Cantidad'), findsWidgets);
-    expect(find.text('Precio'), findsOneWidget);
     expect(savedOrder['urgency'], 'Verde');
     expect(savedOrder['urgencyType'], 'Reposición urgente');
     expect(
@@ -1532,6 +1540,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+
+    expect(find.textContaining('EXPORTAR PDF'), findsNothing);
+    expect(find.textContaining('EXPORTAR EXCEL'), findsOneWidget);
 
     // 1. Verificar selector de periodos / semestres en pestaña Impresiones
     expect(find.byType(DropdownButton<String>), findsOneWidget);

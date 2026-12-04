@@ -10907,19 +10907,6 @@ class _ExportState extends State<ExportScreen> {
                 ),
                 const Spacer(),
                 SizedBox(
-                  width: 175,
-                  child: techButton(
-                    'EXPORTAR PDF ($selectedCount)',
-                    () => _export(context, 'PDF'),
-                    icon: Icons.picture_as_pdf_outlined,
-                    color: surfaceElevated,
-                    foreground: textPrimary,
-                    isOutlined: true,
-                    height: 40,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                SizedBox(
                   width: 185,
                   child: techButton(
                     'EXPORTAR EXCEL ($selectedCount)',
@@ -11600,6 +11587,8 @@ class _SpoolVectorIconPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final effectiveColor = isDepleted ? Colors.grey : filamentColor;
     final isLightFilament = effectiveColor.computeLuminance() > 0.75;
+    final needsLightOutline =
+        isDarkMode && effectiveColor.computeLuminance() < 0.25;
 
     // Escala normalizada diseñada en base a 26x26
     final scale = size.width / 26.0;
@@ -11614,13 +11603,13 @@ class _SpoolVectorIconPainter extends CustomPainter {
     );
     final backFlangePaint = Paint()
       ..isAntiAlias = true
-      ..color = isDarkMode ? const Color(0xFF26262B) : const Color(0xFFCBD5E1)
+      ..color = const Color(0xFFCBD5E1)
       ..style = PaintingStyle.fill;
     canvas.drawOval(backFlangeRect, backFlangePaint);
 
     final backFlangeStroke = Paint()
       ..isAntiAlias = true
-      ..color = isDarkMode ? const Color(0xFF38383F) : const Color(0xFF94A3B8)
+      ..color = const Color(0xFF94A3B8)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     canvas.drawOval(backFlangeRect, backFlangeStroke);
@@ -11653,12 +11642,13 @@ class _SpoolVectorIconPainter extends CustomPainter {
     canvas.drawPath(filamentPath, filPaint);
 
     // Contorno fino para filamentos muy claros
-    if (isLightFilament) {
+    if (isLightFilament || needsLightOutline) {
       final filOutline = Paint()
         ..isAntiAlias = true
-        ..color = Colors.black.withValues(alpha: 0.15)
+        ..color = (isLightFilament ? Colors.black : Colors.white)
+            .withValues(alpha: isLightFilament ? 0.15 : 0.8)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8;
+        ..strokeWidth = needsLightOutline ? 1.0 : 0.8;
       canvas.drawPath(filamentPath, filOutline);
     }
 
@@ -11682,14 +11672,13 @@ class _SpoolVectorIconPainter extends CustomPainter {
     );
     final frontFlangePaint = Paint()
       ..isAntiAlias = true
-      ..color = (isDarkMode ? const Color(0xFF1E1E22) : const Color(0xFFE2E8F0))
-          .withValues(alpha: 0.92)
+      ..color = const Color(0xFFE2E8F0).withValues(alpha: 0.92)
       ..style = PaintingStyle.fill;
     canvas.drawOval(frontFlangeRect, frontFlangePaint);
 
     final frontFlangeStroke = Paint()
       ..isAntiAlias = true
-      ..color = isDarkMode ? const Color(0xFF38383F) : const Color(0xFF94A3B8)
+      ..color = const Color(0xFF94A3B8)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     canvas.drawOval(frontFlangeRect, frontFlangeStroke);
@@ -11702,7 +11691,7 @@ class _SpoolVectorIconPainter extends CustomPainter {
     );
     final holePaint = Paint()
       ..isAntiAlias = true
-      ..color = isDarkMode ? const Color(0xFF0C0D0E) : const Color(0xFF1E293B)
+      ..color = const Color(0xFF1E293B)
       ..style = PaintingStyle.fill;
     canvas.drawOval(holeRect, holePaint);
 
@@ -11717,6 +11706,15 @@ class _SpoolVectorIconPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 1.4;
+    if (needsLightOutline) {
+      final strandOutlinePaint = Paint()
+        ..isAntiAlias = true
+        ..color = Colors.white.withValues(alpha: 0.8)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.8;
+      canvas.drawPath(strandPath, strandOutlinePaint);
+    }
     canvas.drawPath(strandPath, strandPaint);
 
     canvas.restore();
@@ -11731,12 +11729,14 @@ class _SpoolVectorIconPainter extends CustomPainter {
 }
 
 class _SpoolIconWidget extends StatelessWidget {
+  final String spoolId;
   final Color spoolColor;
   final bool isDepleted;
   final bool isDarkMode;
   final double size;
 
   const _SpoolIconWidget({
+    required this.spoolId,
     required this.spoolColor,
     required this.isDepleted,
     required this.isDarkMode,
@@ -11745,6 +11745,10 @@ class _SpoolIconWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ringColor = isDarkMode
+        ? Colors.white.withValues(alpha: 0.9)
+        : Colors.black.withValues(alpha: 0.45);
+
     return Container(
       width: size,
       height: size,
@@ -11765,15 +11769,27 @@ class _SpoolIconWidget extends StatelessWidget {
           ),
         ],
       ),
-      child: Center(
-        child: CustomPaint(
-          size: Size(size * 0.65, size * 0.65),
-          painter: _SpoolVectorIconPainter(
-            filamentColor: spoolColor,
-            isDepleted: isDepleted,
-            isDarkMode: isDarkMode,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            key: ValueKey('inventory_spool_color_ring_$spoolId'),
+            width: size * 0.78,
+            height: size * 0.78,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: ringColor, width: 1.5),
+            ),
           ),
-        ),
+          CustomPaint(
+            size: Size(size * 0.65, size * 0.65),
+            painter: _SpoolVectorIconPainter(
+              filamentColor: spoolColor,
+              isDepleted: isDepleted,
+              isDarkMode: isDarkMode,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -11884,6 +11900,7 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                       size: 40,
                     )
                   : _SpoolIconWidget(
+                      spoolId: item.id,
                       spoolColor: spoolColor,
                       isDepleted: depleted,
                       isDarkMode: widget.isDarkMode,
