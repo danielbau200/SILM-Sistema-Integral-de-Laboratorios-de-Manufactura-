@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "SILM: Windows",
+      "name": "SILM: Windows (Release)",
       "request": "launch",
       "type": "dart",
       "cwd": "V:\\${workspaceFolderBasename}",

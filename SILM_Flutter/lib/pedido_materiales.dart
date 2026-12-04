@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart' as share_plus;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -970,8 +970,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
               keyboardType: keyboardType,
             );
 
-        return _ConsumableEditDraftDisposer(
-          draft: draft,
+        return _DraftDisposer(
+          onDispose: draft.dispose,
           child: StatefulBuilder(
             builder: (dialogContext, setDialogState) => AlertDialog(
               title: const Text('Editar consumible'),
@@ -1154,228 +1154,227 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
 
   Future<void> _editOrder(_MaterialOrder order) async {
     final filamentDrafts = <_OrderEditDraft>[_OrderEditDraft(order)];
-    try {
-      final updatedOrders = await showDialog<List<_MaterialOrder>>(
-        context: context,
-        builder: (dialogContext) {
-          final theme = Theme.of(dialogContext);
-          final colors = theme.colorScheme;
-          String? validationError;
-          final draft = filamentDrafts.first;
+    final updatedOrders = await showDialog<List<_MaterialOrder>>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final colors = theme.colorScheme;
+        String? validationError;
+        final draft = filamentDrafts.first;
 
-          Widget input(
-            String label,
-            TextEditingController controller, {
-            String? hint,
-            TextInputType? keyboardType,
-            Key? key,
-            Widget? prefixIcon,
-            Widget? suffix,
-          }) {
-            final isDark = theme.brightness == Brightness.dark;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+        Widget input(
+          String label,
+          TextEditingController controller, {
+          String? hint,
+          TextInputType? keyboardType,
+          Key? key,
+          Widget? prefixIcon,
+          Widget? suffix,
+        }) {
+          final isDark = theme.brightness == Brightness.dark;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                  letterSpacing: -0.1,
+                ),
+              ),
+              const SizedBox(height: 5),
+              TextField(
+                key: key,
+                controller: controller,
+                keyboardType: keyboardType,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+                decoration: _macInputDecoration(
+                  dialogContext,
+                  hintText: hint,
+                  suffixIcon: suffix,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                ).copyWith(
+                  prefixIcon: prefixIcon,
+                ),
+              ),
+            ],
+          );
+        }
+
+        Widget urgencySelector({
+          required Key key,
+          required String? selectedUrgency,
+          required ValueChanged<String?> onChanged,
+        }) {
+          final isDark = theme.brightness == Brightness.dark;
+          const options = ['Rojo', 'Amarillo', 'Verde'];
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Nivel de Urgencia',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Container(
+                key: key,
+                padding: const EdgeInsets.all(3.5),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF141820)
+                      : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
                     color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
-                    letterSpacing: -0.1,
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : const Color(0xFFE2E8F0),
                   ),
                 ),
-                const SizedBox(height: 5),
-                TextField(
-                  key: key,
-                  controller: controller,
-                  keyboardType: keyboardType,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  decoration: _macInputDecoration(
-                    dialogContext,
-                    hintText: hint,
-                    suffixIcon: suffix,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 11),
-                  ).copyWith(
-                    prefixIcon: prefixIcon,
-                  ),
-                ),
-              ],
-            );
-          }
+                child: Row(
+                  children: options.map((opt) {
+                    final isSelected = selectedUrgency == opt;
+                    final optColor = _urgencyColor(dialogContext, opt);
+                    final labelText = opt == 'Rojo'
+                        ? 'Alta'
+                        : opt == 'Amarillo'
+                            ? 'Media'
+                            : 'Baja';
 
-          Widget urgencySelector({
-            required Key key,
-            required String? selectedUrgency,
-            required ValueChanged<String?> onChanged,
-          }) {
-            final isDark = theme.brightness == Brightness.dark;
-            const options = ['Rojo', 'Amarillo', 'Verde'];
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Nivel de Urgencia',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Container(
-                  key: key,
-                  padding: const EdgeInsets.all(3.5),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF141820)
-                        : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : const Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  child: Row(
-                    children: options.map((opt) {
-                      final isSelected = selectedUrgency == opt;
-                      final optColor = _urgencyColor(dialogContext, opt);
-                      final labelText = opt == 'Rojo'
-                          ? 'Alta'
-                          : opt == 'Amarillo'
-                              ? 'Media'
-                              : 'Baja';
-
-                      return Expanded(
-                        child: InkWell(
-                          onTap: () => onChanged(opt),
-                          borderRadius: BorderRadius.circular(7),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 140),
-                            curve: Curves.easeOut,
-                            padding: const EdgeInsets.symmetric(vertical: 6.5),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? (isDark
-                                      ? optColor.withValues(alpha: 0.18)
-                                      : Colors.white)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(7),
-                              border: isSelected
-                                  ? Border.all(
-                                      color: optColor.withValues(
-                                          alpha: isDark ? 0.45 : 0.40),
-                                      width: 1,
-                                    )
-                                  : null,
-                              boxShadow: isSelected && !isDark
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.04),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 1),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: optColor,
-                                    boxShadow: isSelected
-                                        ? [
-                                            BoxShadow(
-                                              color: optColor.withValues(
-                                                  alpha: 0.45),
-                                              blurRadius: 4,
-                                              spreadRadius: 0.5,
-                                            ),
-                                          ]
-                                        : null,
-                                  ),
+                    return Expanded(
+                      child: InkWell(
+                        onTap: () => onChanged(opt),
+                        borderRadius: BorderRadius.circular(7),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 140),
+                          curve: Curves.easeOut,
+                          padding: const EdgeInsets.symmetric(vertical: 6.5),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? (isDark
+                                    ? optColor.withValues(alpha: 0.18)
+                                    : Colors.white)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(7),
+                            border: isSelected
+                                ? Border.all(
+                                    color: optColor.withValues(
+                                        alpha: isDark ? 0.45 : 0.40),
+                                    width: 1,
+                                  )
+                                : null,
+                            boxShadow: isSelected && !isDark
+                                ? [
+                                    BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.04),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: optColor,
+                                  boxShadow: isSelected
+                                      ? [
+                                          BoxShadow(
+                                            color: optColor.withValues(
+                                                alpha: 0.45),
+                                            blurRadius: 4,
+                                            spreadRadius: 0.5,
+                                          ),
+                                        ]
+                                      : null,
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '$opt ($labelText)',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontSize: 11,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: isSelected
-                                        ? (isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A))
-                                        : (isDark
-                                            ? const Color(0xFF94A3B8)
-                                            : const Color(0xFF64748B)),
-                                  ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '$opt ($labelText)',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? (isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A))
+                                      : (isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B)),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                    }).toList(),
-                  ),
+                      ),
+                    );
+                  }).toList(),
                 ),
-              ],
-            );
-          }
+              ),
+            ],
+          );
+        }
 
-          Widget sectionHeader(String title, IconData icon,
-              {Widget? trailing}) {
-            final isDark = theme.brightness == Brightness.dark;
-            return Row(
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color:
-                        colors.primary.withValues(alpha: isDark ? 0.16 : 0.09),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Icon(icon, size: 13, color: colors.primary),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                    fontSize: 13.5,
-                  ),
-                ),
-                if (trailing != null) ...[
-                  const Spacer(),
-                  trailing,
-                ],
-              ],
-            );
-          }
-
+        Widget sectionHeader(String title, IconData icon, {Widget? trailing}) {
           final isDark = theme.brightness == Brightness.dark;
+          return Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: isDark ? 0.16 : 0.09),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Icon(icon, size: 13, color: colors.primary),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                  fontSize: 13.5,
+                ),
+              ),
+              if (trailing != null) ...[
+                const Spacer(),
+                trailing,
+              ],
+            ],
+          );
+        }
 
-          return StatefulBuilder(
+        final isDark = theme.brightness == Brightness.dark;
+
+        return _DraftDisposer(
+          onDispose: draft.dispose,
+          child: StatefulBuilder(
             builder: (dialogContext, setDialogState) => AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -1707,9 +1706,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
                                     Text(
                                       'Consumible ${index + 1}',
@@ -2030,35 +2028,31 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                 ),
               ],
             ),
-          );
-        },
-      );
+          ),
+        );
+      },
+    );
 
-      if (updatedOrders == null || !mounted) return;
-      setState(() {
-        final orderIndex = _orders.indexWhere((item) => item.id == order.id);
-        if (orderIndex < 0) return;
-        _orders.replaceRange(orderIndex, orderIndex + 1, updatedOrders);
-        _mergeUnique(
-          _materials,
-          updatedOrders.map((updatedOrder) => updatedOrder.material),
-        );
-        _mergeUnique(
-          _colors,
-          updatedOrders.map((updatedOrder) => updatedOrder.color),
-        );
-        _mergeUnique(
-          _consumables,
-          updatedOrders.expand((updatedOrder) => updatedOrder.consumables),
-        );
-      });
-      await _saveData();
-      _notifyOrdersChanged();
-    } finally {
-      for (final filament in filamentDrafts) {
-        filament.dispose();
-      }
-    }
+    if (updatedOrders == null || !mounted) return;
+    setState(() {
+      final orderIndex = _orders.indexWhere((item) => item.id == order.id);
+      if (orderIndex < 0) return;
+      _orders.replaceRange(orderIndex, orderIndex + 1, updatedOrders);
+      _mergeUnique(
+        _materials,
+        updatedOrders.map((updatedOrder) => updatedOrder.material),
+      );
+      _mergeUnique(
+        _colors,
+        updatedOrders.map((updatedOrder) => updatedOrder.color),
+      );
+      _mergeUnique(
+        _consumables,
+        updatedOrders.expand((updatedOrder) => updatedOrder.consumables),
+      );
+    });
+    await _saveData();
+    _notifyOrdersChanged();
   }
 
   Future<void> _addCustomColorToPalette(_OrderDraft draft) async {
@@ -3863,27 +3857,37 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
               if (constraints.maxWidth < 1500 || _orders.isEmpty) {
                 return const SizedBox.shrink();
               }
-              return DataTable(
-                columns: const [
-                  DataColumn(label: Text('Fecha')),
-                  DataColumn(label: Text('Proyecto')),
-                  DataColumn(label: Text('Material')),
-                  DataColumn(label: Text('Cantidad')),
-                  DataColumn(label: Text('Urgencia')),
-                  DataColumn(label: Text('Enlace')),
-                  DataColumn(label: Text('Costo')),
-                  DataColumn(label: Text('Estado')),
-                  DataColumn(label: Text('Factura')),
-                  DataColumn(label: Text('Acciones de Vista')),
-                ],
-                rows: const [],
+              return SizedBox(
+                key: const ValueKey('material_orders_table_viewport'),
+                width: constraints.maxWidth,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: DataTable(
+                    columns: const [
+                      DataColumn(label: Text('Fecha')),
+                      DataColumn(label: Text('Proyecto')),
+                      DataColumn(label: Text('Material')),
+                      DataColumn(label: Text('Cantidad')),
+                      DataColumn(label: Text('Urgencia')),
+                      DataColumn(label: Text('Enlace')),
+                      DataColumn(label: Text('Costo')),
+                      DataColumn(label: Text('Estado')),
+                      DataColumn(label: Text('Factura')),
+                      DataColumn(label: Text('Acciones de Vista')),
+                    ],
+                    rows: const [],
+                  ),
+                ),
               );
             },
           ),
           // Encabezado de la tarjeta
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-            child: Row(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Container(
                   width: 26,
@@ -3899,7 +3903,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     color: Color(0xFF2563EB),
                   ),
                 ),
-                const SizedBox(width: 10),
                 Text(
                   title,
                   style: theme.textTheme.titleMedium?.copyWith(
@@ -3907,7 +3910,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     letterSpacing: -0.2,
                   ),
                 ),
-                const SizedBox(width: 8),
                 const Text(
                   'Fecha',
                   style: TextStyle(
@@ -3915,7 +3917,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(width: 8),
                 const Text(
                   'Alertas',
                   style: TextStyle(
@@ -3923,7 +3924,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(width: 8),
                 const Text(
                   'Cantidad',
                   style: TextStyle(
@@ -3931,7 +3931,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(width: 8),
                 const Text(
                   'Precio',
                   style: TextStyle(
@@ -3940,7 +3939,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   ),
                 ),
                 if (_orders.isNotEmpty) ...[
-                  const SizedBox(width: 8),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -5588,25 +5586,23 @@ class _ConsumableEditDraft {
   }
 }
 
-class _ConsumableEditDraftDisposer extends StatefulWidget {
-  const _ConsumableEditDraftDisposer({
-    required this.draft,
+class _DraftDisposer extends StatefulWidget {
+  const _DraftDisposer({
+    required this.onDispose,
     required this.child,
   });
 
-  final _ConsumableEditDraft draft;
+  final VoidCallback onDispose;
   final Widget child;
 
   @override
-  State<_ConsumableEditDraftDisposer> createState() =>
-      _ConsumableEditDraftDisposerState();
+  State<_DraftDisposer> createState() => _DraftDisposerState();
 }
 
-class _ConsumableEditDraftDisposerState
-    extends State<_ConsumableEditDraftDisposer> {
+class _DraftDisposerState extends State<_DraftDisposer> {
   @override
   void dispose() {
-    widget.draft.dispose();
+    widget.onDispose();
     super.dispose();
   }
 

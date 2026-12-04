@@ -48,6 +48,10 @@
 			},
 			"dependsOn": "Preparar proyecto Windows",
 			"dependsOrder": "sequence",
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			},
 			"isBackground": true,
 			"problemMatcher": [],
 			"presentation": {

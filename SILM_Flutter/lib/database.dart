@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 
@@ -12,6 +13,17 @@ class AppDatabase {
   static final _materials = <MaterialCatalogItem>[];
   static final _colors = <ColorCatalogItem>[];
   static int _nextRecordId = 1;
+
+  @visibleForTesting
+  static void resetForTesting() {
+    _ready = null;
+    _records.clear();
+    _inventory.clear();
+    _externalMaterials.clear();
+    _materials.clear();
+    _colors.clear();
+    _nextRecordId = 1;
+  }
 
   static Future<void> _ensureReady() => _ready ??= _load();
 

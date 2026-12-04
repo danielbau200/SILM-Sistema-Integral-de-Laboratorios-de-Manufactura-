@@ -191,6 +191,7 @@ class PrintViewModel extends ChangeNotifier {
 
 class InventoryViewModel extends ChangeNotifier {
   final AppDatabase db;
+  late final Future<void> _initialization;
   List<InventoryItem> inventoryItems = [];
   List<ExternalMaterial> externalMaterials = [];
   List<MaterialCatalogItem> materialCatalog = [];
@@ -199,7 +200,7 @@ class InventoryViewModel extends ChangeNotifier {
   bool _disposed = false;
 
   InventoryViewModel(this.db) {
-    _init();
+    _initialization = _init();
   }
 
   Future<void> _init() async {
@@ -221,7 +222,8 @@ class InventoryViewModel extends ChangeNotifier {
             .map((item) => ColorCatalogItem(item.name, item.hex, false))
             .toList(),
       );
-      await refresh();
+      if (_disposed) return;
+      await _refresh();
     } catch (exception) {
       if (_disposed) return;
       error = 'No se pudo iniciar el inventario: $exception';
@@ -230,6 +232,11 @@ class InventoryViewModel extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    await _initialization;
+    await _refresh();
+  }
+
+  Future<void> _refresh() async {
     try {
       final items = await db.inventory();
       final external = await db.externalMaterials();

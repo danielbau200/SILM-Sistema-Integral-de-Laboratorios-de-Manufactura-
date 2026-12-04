@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'theme.dart';
 
 // ============================================================================
@@ -383,113 +383,114 @@ class CicloSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final segments = [
+      _buildItem(
+        label: 'Sem. actual',
+        isSelected: isCurrent,
+        onTap: onSelectCurrent,
+      ),
+      _buildItem(
+        label: 'Sem. anterior',
+        isSelected: isPrevious,
+        onTap: onSelectPrevious,
+      ),
+      PopupMenuButton<String>(
+        tooltip: 'Historial de semestres',
+        color: AnalyticsPalette.cardBg,
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: AnalyticsPalette.border, width: 0.8),
+        ),
+        offset: const Offset(0, 36),
+        onSelected: onSelectHistory,
+        itemBuilder: (context) {
+          return [
+            PopupMenuItem<String>(
+              value: 'TODOS',
+              child: Row(
+                children: [
+                  Icon(Icons.history_rounded,
+                      size: 16, color: AnalyticsPalette.accent),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Ver todo el histórico',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AnalyticsPalette.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const PopupMenuDivider(height: 1),
+            ...historyOptions.map(
+              (opt) => PopupMenuItem<String>(
+                value: opt.key,
+                child: Text(
+                  opt.label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AnalyticsPalette.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ];
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: isHistory
+                ? AnalyticsPalette.segmentActiveBg
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+            boxShadow: isHistory ? AnalyticsPalette.cardShadow : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Historial',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isHistory ? FontWeight.w600 : FontWeight.w500,
+                  color: isHistory
+                      ? AnalyticsPalette.textPrimary
+                      : AnalyticsPalette.textSecondary,
+                  fontFamily: 'Inter',
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(
+                Icons.arrow_drop_down_rounded,
+                size: 16,
+                color: isHistory
+                    ? AnalyticsPalette.textPrimary
+                    : AnalyticsPalette.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+
     return Container(
-      height: 36,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: AnalyticsPalette.track,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AnalyticsPalette.border, width: 0.8),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 1. Sem. actual
-          _buildItem(
-            label: 'Sem. actual',
-            isSelected: isCurrent,
-            onTap: onSelectCurrent,
-          ),
-
-          // 2. Sem. anterior
-          _buildItem(
-            label: 'Sem. anterior',
-            isSelected: isPrevious,
-            onTap: onSelectPrevious,
-          ),
-
-          // 3. Historial ▾
-          PopupMenuButton<String>(
-            tooltip: 'Historial de semestres',
-            color: AnalyticsPalette.cardBg,
-            elevation: 8,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: AnalyticsPalette.border, width: 0.8),
-            ),
-            offset: const Offset(0, 36),
-            onSelected: onSelectHistory,
-            itemBuilder: (context) {
-              return [
-                PopupMenuItem<String>(
-                  value: 'TODOS',
-                  child: Row(
-                    children: [
-                      Icon(Icons.history_rounded,
-                          size: 16, color: AnalyticsPalette.accent),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Ver todo el histórico',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AnalyticsPalette.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const PopupMenuDivider(height: 1),
-                ...historyOptions.map(
-                  (opt) => PopupMenuItem<String>(
-                    value: opt.key,
-                    child: Text(
-                      opt.label,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AnalyticsPalette.textPrimary,
-                      ),
-                    ),
-                  ),
-                ),
-              ];
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: isHistory
-                    ? AnalyticsPalette.segmentActiveBg
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(7),
-                boxShadow: isHistory ? AnalyticsPalette.cardShadow : null,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Historial',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: isHistory ? FontWeight.w600 : FontWeight.w500,
-                      color: isHistory
-                          ? AnalyticsPalette.textPrimary
-                          : AnalyticsPalette.textSecondary,
-                      fontFamily: 'Inter',
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.arrow_drop_down_rounded,
-                    size: 16,
-                    color: isHistory
-                        ? AnalyticsPalette.textPrimary
-                        : AnalyticsPalette.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        runSpacing: 2,
+        children: segments,
       ),
     );
   }
@@ -843,22 +844,22 @@ class KpiBloque extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Row(
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Flexible(
-              child: Text(
-                sublabel,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AnalyticsPalette.textSecondary,
-                  fontFamily: 'Inter',
-                ),
+            Text(
+              sublabel,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: AnalyticsPalette.textSecondary,
+                fontFamily: 'Inter',
               ),
             ),
             if (comparisonBadge != null) ...[
-              const SizedBox(width: 6),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
@@ -1081,12 +1082,11 @@ class DetalleResumen extends StatelessWidget {
 
           const SizedBox(height: 24),
 
-          // Fila de KPIs separados por líneas verticales finas
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: KpiBloque(
+          // KPI cards wrap when the analytics detail column is narrow.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final kpis = <Widget>[
+                KpiBloque(
                   label: 'Inversión',
                   labelWidget: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1110,36 +1110,55 @@ class DetalleResumen extends StatelessWidget {
                   comparisonBadge: comparisonInversionDelta,
                   isPositiveComparison: isComparisonInversionPositive,
                 ),
-              ),
-              _buildDivider(),
-              Expanded(
-                child: KpiBloque(
+                KpiBloque(
                   label: 'MATERIAL CONSUMIDO',
                   value: totalKg.toStringAsFixed(2),
                   unit: 'kg',
                   sublabel: 'en $totalTandas tandas',
                 ),
-              ),
-              _buildDivider(),
-              Expanded(
-                child: KpiBloque(
+                KpiBloque(
                   label: 'PIEZAS FABRICADAS',
                   value: '$totalPiezas',
                   unit: 'uds',
                   sublabel:
                       '~${avgPiezasPorTanda.toStringAsFixed(1)} por tanda',
                 ),
-              ),
-              _buildDivider(),
-              Expanded(
-                child: KpiBloque(
+                KpiBloque(
                   label: 'PEDIDOS',
                   value: '$totalPedidos',
                   unit: totalPedidos == 1 ? 'pedido' : 'pedidos',
                   sublabel: '$totalPedidoItems artículos',
                 ),
-              ),
-            ],
+              ];
+
+              if (constraints.maxWidth < 1200) {
+                final columns = constraints.maxWidth < 600 ? 1 : 2;
+                const spacing = 16.0;
+                final itemWidth =
+                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: 20,
+                  children: [
+                    for (final kpi in kpis)
+                      SizedBox(width: itemWidth, child: kpi),
+                  ],
+                );
+              }
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: kpis[0]),
+                  _buildDivider(),
+                  Expanded(child: kpis[1]),
+                  _buildDivider(),
+                  Expanded(child: kpis[2]),
+                  _buildDivider(),
+                  Expanded(child: kpis[3]),
+                ],
+              );
+            },
           ),
 
           const SizedBox(height: 28),
@@ -1147,7 +1166,11 @@ class DetalleResumen extends StatelessWidget {
           const SizedBox(height: 22),
 
           // Subtítulo Evolución mensual y resumen de pedidos
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Evolución mensual',
@@ -1158,11 +1181,9 @@ class DetalleResumen extends StatelessWidget {
                   fontFamily: 'Inter',
                 ),
               ),
-              const Spacer(),
               if (peakMonth.isNotEmpty && peakInvestment > 0) ...[
                 InsigniaEstado.info(
                     'Mes pico · $peakMonth · \$${peakInvestment.toStringAsFixed(2)}'),
-                const SizedBox(width: 10),
               ],
               InsigniaEstado.info('Pedidos · MXN'),
             ],

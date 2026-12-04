@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:silm/controllers.dart';
@@ -11,9 +11,13 @@ import 'package:silm/screens.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    AppDatabase.resetForTesting();
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('Consumables received from an order are merged into inventory',
       () async {
-    SharedPreferences.setMockInitialValues({});
     final db = AppDatabase();
     final inventoryVm = InventoryViewModel(db);
     await inventoryVm.refresh();

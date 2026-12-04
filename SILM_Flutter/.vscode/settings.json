@@ -1,3 +1,6 @@
 {
-  "dart.flutterSdkPath": ".fvm/versions/3.50.1"
+  "dart.flutterSdkPath": ".fvm/versions/3.50.1",
+  "terminal.integrated.env.windows": {
+    "PATH": "${workspaceFolder}\\.fvm\\versions\\3.50.1\\bin;${env:PATH}"
+  }
 }
