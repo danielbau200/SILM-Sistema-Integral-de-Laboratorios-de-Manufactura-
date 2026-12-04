@@ -5,7 +5,7 @@ catálogos técnicos, historial y reportes de un laboratorio de manufactura.
 
 ## Requisitos
 
-- Flutter SDK 3.3 o posterior.
+- Flutter SDK 3.50.1, fijado en `.fvmrc`.
 - Visual Studio 2022 con la carga de trabajo **Desarrollo para el escritorio con C++** para compilar en Windows.
 
 ## Ejecutar en Windows
@@ -13,12 +13,14 @@ catálogos técnicos, historial y reportes de un laboratorio de manufactura.
 Abre esta carpeta (`SILM_Flutter`) en VS Code y ejecuta:
 
 ```powershell
-flutter pub get
-flutter run -d windows
+$flutter = '.\.fvm\versions\3.50.1\bin\flutter.bat'
+& $flutter pub get
+& $flutter run --release -d windows
 ```
 
-También puedes seleccionar **SILM: Windows** en Run and Debug y pulsar
-F5. La tarea de preparación asigna temporalmente `V:` a la carpeta contenedora
+Usa el SDK del proyecto; el Flutter global puede ser una versión distinta.
+También puedes seleccionar **SILM: Windows (Release)** en Run and Debug y
+pulsar F5. La tarea de preparación asigna temporalmente `V:` a la carpeta contenedora
 y compila desde `V:\SILM_Flutter` para mantener corta la ruta y evitar
 un error de CMake al compilar desde la raíz de una unidad. Si `V:` apunta a
 una ruta antigua que ya no existe, o al directorio anterior del proyecto, el
@@ -28,8 +30,9 @@ para no modificar una unidad válida.
 ## Comprobaciones
 
 ```powershell
-flutter analyze
-flutter test
+$flutter = '.\.fvm\versions\3.50.1\bin\flutter.bat'
+& $flutter analyze
+& $flutter test
 ```
 
 ## Funciones

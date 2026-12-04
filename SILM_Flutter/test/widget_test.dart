@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:silm/controllers.dart';
 import 'package:silm/database.dart';
-import 'package:silm/main.dart';
+import 'package:silm/main.dart' as silm_app;
+import 'package:silm/production_analytics_widgets.dart';
 import 'package:silm/theme.dart';
 import 'package:silm/models.dart';
 import 'package:silm/screens.dart';
@@ -12,6 +13,27 @@ import 'package:silm/screens.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
+
+  testWidgets('La inicialización local termina antes de mostrar el acceso',
+      (WidgetTester tester) async {
+    AppDatabase.resetForTesting();
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() {
+      AppDatabase.resetForTesting();
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    await silm_app.main();
+    await tester.pumpAndSettle();
+
+    expect(find.text('ACCEDER AL TALLER'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final inventory = await AppDatabase().inventory();
+    expect(
+      inventory.any((item) => item.id == 'demo-consumable-nozzle'),
+      isTrue,
+    );
+  });
 
   test('Las cuentas institucionales de administrador inician sesion', () {
     final auth = AuthViewModel();
@@ -22,7 +44,7 @@ void main() {
 
   testWidgets('El administrador muestra un nombre generico al iniciar sesion',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const VoxelcostApp());
+    await tester.pumpWidget(const silm_app.VoxelcostApp());
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'admin');
     await tester.enterText(fields.at(1), 'admin123');
@@ -33,7 +55,7 @@ void main() {
 
   testWidgets('Verifica el conmutador y el modo oscuro global',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const SILMApp());
+    await tester.pumpWidget(const silm_app.SILMApp());
 
     expect(find.text('SILM'), findsOneWidget);
     expect(find.text('ACCEDER AL TALLER'), findsOneWidget);
@@ -88,6 +110,67 @@ void main() {
     expect(theme.colorScheme.primary, accentPetrol);
     expect(theme.colorScheme.secondary, accentAmber);
     expect(theme.colorScheme.surface, surfaceCard);
+  });
+
+  testWidgets('Los puntos de filamento tienen contorno contrastante',
+      (WidgetTester tester) async {
+    final previousDarkMode = isVoxelDarkMode;
+    addTearDown(() => setVoxelDarkMode(previousDarkMode));
+    setVoxelDarkMode(true);
+
+    Widget buildWarehouse() => MaterialApp(
+          theme: voxelTheme(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DetalleAlmacen(
+                statusText: 'Óptimo',
+                statusVariant: 0,
+                estimatedAutonomyWeeks: 4,
+                availableKg: 1,
+                activeSpoolsCount: 1,
+                spools: const [
+                  (
+                    name: 'ABS Negro',
+                    color: Color(0xFF111111),
+                    remainingGrams: 180,
+                    percentage: 0.24,
+                  ),
+                ],
+                showAll: false,
+                onToggleShowAll: () {},
+              ),
+            ),
+          ),
+        );
+
+    BoxDecoration dotDecoration() => tester
+        .widget<Container>(
+          find.byKey(const ValueKey('analytics_spool_color_dot_0')),
+        )
+        .decoration! as BoxDecoration;
+
+    await tester.pumpWidget(buildWarehouse());
+    expect(
+      (dotDecoration().border! as Border).top.color,
+      Colors.white.withValues(alpha: 0.9),
+    );
+    expect(
+      ((tester
+                  .widget<Container>(
+                    find.byKey(const ValueKey('analytics_spool_color_dot_0')),
+                  )
+                  .child! as Container)
+              .decoration! as BoxDecoration)
+          .color,
+      const Color(0xFF111111),
+    );
+
+    setVoxelDarkMode(false);
+    await tester.pumpWidget(buildWarehouse());
+    expect(
+      (dotDecoration().border! as Border).top.color,
+      Colors.black.withValues(alpha: 0.35),
+    );
   });
 
   testWidgets('El análisis de producción se adapta al ancho de pantalla',

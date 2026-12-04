@@ -1827,14 +1827,25 @@ class DetalleAlmacen extends StatelessWidget {
                 children: [
                   // Punto con el color real
                   Container(
-                    width: 10,
-                    height: 10,
+                    key: ValueKey('analytics_spool_color_dot_$index'),
+                    width: 14,
+                    height: 14,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: sp.color,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: Colors.black.withValues(alpha: 0.15),
-                        width: 0.8,
+                        color: AnalyticsPalette.isDark
+                            ? Colors.white.withValues(alpha: 0.9)
+                            : Colors.black.withValues(alpha: 0.35),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: sp.color,
+                        shape: BoxShape.circle,
                       ),
                     ),
                   ),
