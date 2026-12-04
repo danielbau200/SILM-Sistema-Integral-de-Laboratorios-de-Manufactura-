@@ -19,6 +19,9 @@ $flutter = '.\.fvm\versions\3.50.1\bin\flutter.bat'
 ```
 
 Usa el SDK del proyecto; el Flutter global puede ser una versión distinta.
+La configuración de CMake de Windows también bloquea compilaciones si no se
+está usando Flutter 3.50.1, para evitar que una ejecución con el SDK global
+reemplace silenciosamente el motor correcto.
 También puedes seleccionar **SILM: Windows (Release)** en Run and Debug y
 pulsar F5. La tarea de preparación asigna temporalmente `V:` a la carpeta contenedora
 y compila desde `V:\SILM_Flutter` para mantener corta la ruta y evitar

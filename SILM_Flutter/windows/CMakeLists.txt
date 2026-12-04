@@ -2,6 +2,21 @@
 cmake_minimum_required(VERSION 3.14)
 project(silm LANGUAGES CXX)
 
+set(SILM_FLUTTER_CONFIG
+  "${CMAKE_CURRENT_SOURCE_DIR}/flutter/ephemeral/generated_config.cmake")
+if(NOT EXISTS "${SILM_FLUTTER_CONFIG}")
+  message(FATAL_ERROR
+    "Flutter configuration is missing. Run the project's pinned Flutter 3.50.1 SDK first.")
+endif()
+
+file(STRINGS "${SILM_FLUTTER_CONFIG}" SILM_FLUTTER_ROOT_LINE
+  REGEX "FLUTTER_ROOT\\)$")
+if(NOT SILM_FLUTTER_ROOT_LINE MATCHES "3\\.50\\.1")
+  message(FATAL_ERROR
+    "SILM Windows builds require Flutter 3.50.1 from this project's FVM SDK. "
+    "Run .fvm/versions/3.50.1/bin/flutter.bat instead of the global Flutter SDK.")
+endif()
+
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "silm")
