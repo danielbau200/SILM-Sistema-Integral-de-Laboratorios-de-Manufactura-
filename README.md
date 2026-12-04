@@ -25,6 +25,7 @@ En lugar de llevar bitácoras en hojas de cálculo sueltas, calcular pesos y cos
 
 ```text
 ├── README.md                       # Documentación principal del proyecto
+├── SILM.code-workspace             # Abre el proyecto Flutter con su SDK fijado
 ├── silm_database_completa.sql      # Esquema completo de la base de datos PostgreSQL
 ├── iniciar_postgresql.sh           # Script de inicio del servicio PostgreSQL local
 ├── detener_postgresql.sh           # Script para detener PostgreSQL
@@ -52,14 +53,29 @@ En lugar de llevar bitácoras en hojas de cálculo sueltas, calcular pesos y cos
 ## Requisitos y Ejecución
 
 1. **Requisitos previos**:
-   - Flutter SDK >= 3.3.0 y Dart SDK
+   - FVM y Flutter 3.50.1, fijado en `SILM_Flutter/.fvmrc`
    - PostgreSQL 16 (o compatible) con la base cargada desde `silm_database_completa.sql`
 
-2. **Ejecución en desarrollo**:
-   ```bash
-   cd SILM_Flutter
-   flutter pub get
-   flutter run -d linux   # o windows / macos
+2. **Ejecución en Windows**:
+   - Abre `SILM.code-workspace` en VS Code para que se carguen la configuración
+     y las tareas del proyecto Flutter.
+   - Desde PowerShell, en la raíz del repositorio:
+     ```powershell
+     Set-Location .\SILM_Flutter
+     fvm install 3.50.1
+     $flutter = '.\.fvm\versions\3.50.1\bin\flutter.bat'
+     & $flutter pub get
+     & $flutter run --release -d windows
+     ```
+   - En VS Code también puedes elegir **SILM: Windows (Release)** y pulsar F5.
+     La tarea llama directamente al SDK fijado; no uses el `flutter` global para
+     arrancar esta app.
+
+3. **Pruebas** (desde `SILM_Flutter`):
+   ```powershell
+   $flutter = '.\.fvm\versions\3.50.1\bin\flutter.bat'
+   & $flutter analyze
+   & $flutter test
    ```
 
 ---
