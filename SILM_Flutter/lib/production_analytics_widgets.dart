@@ -670,6 +670,7 @@ class NavSeccionesLista extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
         color: AnalyticsPalette.cardBg,
         borderRadius: BorderRadius.circular(16),

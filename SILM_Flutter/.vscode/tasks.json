@@ -35,9 +35,11 @@
 		{
 			"label": "Ejecutar Flutter Windows",
 			"type": "process",
-			"command": "flutter",
+			"command": "${env:LOCALAPPDATA}\\Pub\\Cache\\bin\\fvm.bat",
 			"args": [
+				"flutter",
 				"run",
+				"--release",
 				"-d",
 				"windows"
 			],

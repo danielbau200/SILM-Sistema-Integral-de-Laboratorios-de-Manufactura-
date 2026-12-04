@@ -42,3 +42,6 @@ migrate_working_dir/
 **/android/app/release
 **/android/.gradle/
 **/android/local.properties
+
+# FVM Version Cache
+.fvm/

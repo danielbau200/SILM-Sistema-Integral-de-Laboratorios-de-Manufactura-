@@ -12155,7 +12155,6 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
 
                     // Fila 5: Badges (Estado Sonoma + Ubicación con Pin)
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         _buildInventoryStatusPill(
                           isEnUso: item.isEnUso,
@@ -12164,74 +12163,106 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                           isDepleted: depleted,
                           isDarkMode: widget.isDarkMode,
                         ),
-                        if (item.isExternal)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: semanticWarning.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(100),
-                              border: Border.all(
-                                color: semanticWarning.withValues(alpha: 0.4),
+                        if (item.isExternal) ...[
+                          const SizedBox(width: 5),
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2.5),
+                              decoration: BoxDecoration(
+                                color: semanticWarning.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(100),
+                                border: Border.all(
+                                  color:
+                                      semanticWarning.withValues(alpha: 0.4),
+                                ),
                               ),
-                            ),
-                            child: const Text(
-                              'EXTERNO',
-                              style: TextStyle(
-                                color: semanticWarning,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
+                              child: const Text(
+                                'EXTERNO',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: semanticWarning,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ),
-                        const Spacer(),
-                        if (item.effectiveLocation.trim().isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: widget.surfaceElevated,
-                              borderRadius: BorderRadius.circular(100),
-                              border: Border.all(color: widget.borderSubtle),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.location_on_rounded,
-                                  size: 11,
-                                  color: Color(0xFFEF4444),
+                        ],
+                        if (item.effectiveLocation.trim().isNotEmpty) ...[
+                          const SizedBox(width: 5),
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Container(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 150),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: widget.surfaceElevated,
+                                  borderRadius: BorderRadius.circular(100),
+                                  border:
+                                      Border.all(color: widget.borderSubtle),
                                 ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  item.effectiveLocation.trim(),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.location_on_rounded,
+                                      size: 11,
+                                      color: Color(0xFFEF4444),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Flexible(
+                                      child: Text(
+                                        item.effectiveLocation.trim(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: widget.textSecondary,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ] else if (item.tempNozzle != null) ...[
+                          const SizedBox(width: 5),
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: widget.surfaceElevated,
+                                  borderRadius: BorderRadius.circular(100),
+                                  border:
+                                      Border.all(color: widget.borderSubtle),
+                                ),
+                                child: Text(
+                                  '♨ ${item.tempNozzle}°C',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: widget.textSecondary,
                                     fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                              ],
-                            ),
-                          )
-                        else if (item.tempNozzle != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: widget.surfaceElevated,
-                              borderRadius: BorderRadius.circular(100),
-                              border: Border.all(color: widget.borderSubtle),
-                            ),
-                            child: Text(
-                              '♨ ${item.tempNozzle}°C',
-                              style: TextStyle(
-                                color: widget.textSecondary,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
+                        ],
                       ],
                     ),
                   ],
@@ -13415,7 +13446,7 @@ class _InventoryState extends State<InventoryScreen> {
                                 gridDelegate:
                                     const SliverGridDelegateWithMaxCrossAxisExtent(
                                   maxCrossAxisExtent: 380,
-                                  mainAxisExtent: 148,
+                                    mainAxisExtent: 160,
                                   crossAxisSpacing: 14,
                                   mainAxisSpacing: 14,
                                 ),

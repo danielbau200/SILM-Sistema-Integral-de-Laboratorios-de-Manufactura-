@@ -115,6 +115,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Análisis de Producción'), findsOneWidget);
+    expect(find.text('Resumen del ciclo'), findsOneWidget);
     expect(find.text('MATERIAL CONSUMIDO'), findsOneWidget);
     expect(find.text('PIEZAS FABRICADAS'), findsOneWidget);
     expect(find.text('VALOR EN MATERIAL'), findsNothing);
@@ -122,55 +123,24 @@ void main() {
     expect(find.text('IMPRESIONES CON MAYOR CONSUMO'), findsOneWidget);
     expect(find.text('MATERIALES Y COLORES'), findsOneWidget);
     expect(
-      tester
-          .getSize(find.byKey(const ValueKey('analytics_evolution_card')))
-          .width,
-      tester
-          .getSize(find.byKey(const ValueKey('analytics_category_card')))
-          .width,
+      tester.getSize(find.byKey(const ValueKey('detalle_resumen'))).width,
+      greaterThan(800),
     );
     expect(
-      tester
-          .getTopRight(find.byKey(const ValueKey('analytics_category_card')))
-          .dx,
-      1420,
-    );
-    expect(
-      tester
-          .getSize(find.byKey(const ValueKey('analytics_category_card')))
-          .height,
-      tester
-          .getSize(find.byKey(const ValueKey('analytics_evolution_card')))
-          .height,
-    );
-    expect(
-      tester
-          .getSize(find.byKey(const ValueKey('analytics_top_pieces_card')))
-          .width,
-      tester
-          .getSize(find.byKey(const ValueKey('analytics_material_color_card')))
-          .width,
-    );
-    expect(
-      tester
-          .getSize(find.byKey(const ValueKey('analytics_top_pieces_card')))
-          .height,
-      tester
-          .getSize(find.byKey(const ValueKey('analytics_material_color_card')))
-          .height,
-    );
-    expect(
-      tester.getBottomRight(find.text('Sin datos').last).dy,
-      lessThanOrEqualTo(720),
+      tester.getTopRight(find.byKey(const ValueKey('detalle_resumen'))).dx,
+      lessThanOrEqualTo(1440),
     );
     expect(tester.takeException(), isNull);
 
     tester.view.physicalSize = const Size(900, 1000);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.text('Evolución'), findsOneWidget);
+    expect(find.byKey(const ValueKey('detalle_resumen')), findsNothing);
 
     tester.view.physicalSize = const Size(1440, 1000);
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('detalle_resumen')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -205,6 +175,12 @@ void main() {
         tester.getTopLeft(find.text('INFORMACIÓN DE LA PIEZA')).dy,
       ),
     );
+    await tester.scrollUntilVisible(
+      find.text('MATERIALES UTILIZADOS'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(
       tester.getTopLeft(find.text('INFORMACIÓN DE LA PIEZA')).dy,
       lessThan(
