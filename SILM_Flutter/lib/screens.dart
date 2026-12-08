@@ -7526,6 +7526,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
 
         final materialMap = <String, double>{};
         final colorMap = <String, double>{};
+        final compositionColors = <String, Color>{};
         final categoryMap = <String, double>{};
         final pieceMap = <String, _TopPieceStat>{};
 
@@ -7589,6 +7590,10 @@ class _AnalyticsState extends State<AnalyticsScreen> {
             final colObj = findVoxelColor(value: m.color, name: m.colorName);
             colorMap[colObj.name] =
                 (colorMap[colObj.name] ?? 0.0) + (m.grams * r.cantidad);
+            compositionColors.putIfAbsent(
+              colObj.name,
+              () => colObj.color,
+            );
           }
         }
 
@@ -7849,6 +7854,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                           maxVal: maxInvestmentValue,
                           isAllHistory: activeSem.isAll,
                           investmentTypeIndex: _investmentTypeIndex,
+                          height: 140,
                         ),
                         filterBanner: _selectedMonthKey != null
                             ? _buildMonthFilterBanner(activeSem)
@@ -7897,30 +7903,32 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                       if (_distributionTabIndex == 0) {
                         final sorted = materialMap.entries.toList()
                           ..sort((a, b) => b.value.compareTo(a.value));
-                        for (final e in sorted) {
+                        for (var index = 0; index < sorted.length; index++) {
+                          final e = sorted[index];
                           final pct = displayedGrams > 0
                               ? (e.value / displayedGrams)
                               : 0.0;
-                          final col =
-                              findVoxelColor(value: null, name: e.key).color;
                           slices.add((
                             label: e.key,
                             grams: e.value,
-                            color: col,
+                            color: AnalyticsPalette.distributionColors[index %
+                                AnalyticsPalette.distributionColors.length],
                             percentage: pct
                           ));
                         }
                       } else if (_distributionTabIndex == 1) {
                         final sorted = categoryMap.entries.toList()
                           ..sort((a, b) => b.value.compareTo(a.value));
-                        for (final e in sorted) {
+                        for (var index = 0; index < sorted.length; index++) {
+                          final e = sorted[index];
                           final pct = displayedGrams > 0
                               ? (e.value / displayedGrams)
                               : 0.0;
                           slices.add((
                             label: e.key,
                             grams: e.value,
-                            color: AnalyticsPalette.accent,
+                            color: AnalyticsPalette.distributionColors[index %
+                                AnalyticsPalette.distributionColors.length],
                             percentage: pct
                           ));
                         }
@@ -7931,12 +7939,11 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                           final pct = displayedGrams > 0
                               ? (e.value / displayedGrams)
                               : 0.0;
-                          final col =
-                              findVoxelColor(value: null, name: e.key).color;
                           slices.add((
                             label: e.key,
                             grams: e.value,
-                            color: col,
+                            color: compositionColors[e.key] ??
+                                findVoxelColor(name: e.key).color,
                             percentage: pct
                           ));
                         }
@@ -8019,6 +8026,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                         return (
                           name: name,
                           color: col,
+                          isConsumable: it.isConsumable,
                           remainingGrams: it.stockActual,
                           percentage: pct,
                         );
@@ -8245,11 +8253,12 @@ class _AnalyticsState extends State<AnalyticsScreen> {
     required int peakIndex,
     required double maxVal,
     required bool isAllHistory,
+    double height = 160,
     int? investmentTypeIndex,
   }) {
     if (points.isEmpty) {
       return Container(
-        height: 160,
+        height: height,
         alignment: Alignment.center,
         child: Text(
           'Sin datos',
@@ -8262,7 +8271,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
     final minWidth = isAllHistory ? math.max(500.0, points.length * 68.0) : 0.0;
 
     Widget chartWidget = SizedBox(
-      height: 160,
+      height: height,
       width: isAllHistory ? minWidth : double.infinity,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -11354,14 +11363,22 @@ class _ExportState extends State<ExportScreen> {
                         const SizedBox(height: 3),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(2),
-                          child: LinearProgressIndicator(
-                            value: ratio,
-                            minHeight: 4,
-                            backgroundColor: surfaceElevated,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              isLow ? semanticDanger : accentPetrol,
-                            ),
-                          ),
+                          child: item.isConsumable
+                              ? LinearProgressIndicator(
+                                  value: ratio,
+                                  minHeight: 4,
+                                  backgroundColor: surfaceElevated,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    isLow ? semanticDanger : accentPetrol,
+                                  ),
+                                )
+                              : _InventoryFilamentProgressBar(
+                                  ratio: ratio,
+                                  fillColor: parseHex(item.colorHex),
+                                  backgroundColor: surfaceElevated,
+                                  height: 4,
+                                  itemId: item.id,
+                                ),
                         ),
                       ],
                     ),
@@ -11795,6 +11812,60 @@ class _SpoolIconWidget extends StatelessWidget {
   }
 }
 
+class _InventoryFilamentProgressBar extends StatelessWidget {
+  final double ratio;
+  final Color fillColor;
+  final Color backgroundColor;
+  final double height;
+  final String itemId;
+
+  const _InventoryFilamentProgressBar({
+    required this.ratio,
+    required this.fillColor,
+    required this.backgroundColor,
+    required this.height,
+    required this.itemId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final outlineColor = fillColor.computeLuminance() > 0.55
+        ? Colors.black.withValues(alpha: 0.6)
+        : Colors.white.withValues(alpha: 0.9);
+    final radius = BorderRadius.circular(height / 2);
+
+    return ClipRRect(
+      key: ValueKey('inventory_filament_progress_$itemId'),
+      borderRadius: radius,
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: backgroundColor),
+              ),
+            ),
+            FractionallySizedBox(
+              widthFactor: ratio.clamp(0.0, 1.0),
+              child: Container(
+                height: height,
+                decoration: BoxDecoration(
+                  color: fillColor,
+                  borderRadius: radius,
+                  border: Border.all(color: outlineColor, width: 1),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _InventoryGridCardWidget extends StatefulWidget {
   final InventoryItem item;
   final VoidCallback onTap;
@@ -11850,13 +11921,11 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
 
     final borderColor = depleted
         ? widget.borderSubtle
-        : (low
-            ? widget.semanticDanger.withValues(alpha: 0.45)
-            : (_isHovered
-                ? widget.accentPetrol.withValues(alpha: 0.5)
-                : (widget.isDarkMode
-                    ? const Color(0xFF26262B)
-                    : const Color(0xFFE5E7EB))));
+        : (_isHovered
+            ? widget.accentPetrol.withValues(alpha: 0.5)
+            : (widget.isDarkMode
+                ? const Color(0xFF26262B)
+                : const Color(0xFFE5E7EB)));
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -12137,35 +12206,47 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                         const SizedBox(height: 5),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(3),
-                          child: Stack(
-                            children: [
-                              Container(
-                                height: 5,
-                                width: double.infinity,
-                                color: widget.isDarkMode
-                                    ? Colors.white.withValues(alpha: 0.08)
-                                    : Colors.black.withValues(alpha: 0.06),
-                              ),
-                              FractionallySizedBox(
-                                widthFactor: ratio.clamp(0.0, 1.0),
-                                child: Container(
+                          child: item.isConsumable
+                              ? Stack(
+                                  children: [
+                                    Container(
+                                      height: 5,
+                                      width: double.infinity,
+                                      color: widget.isDarkMode
+                                          ? Colors.white.withValues(alpha: 0.08)
+                                          : Colors.black
+                                              .withValues(alpha: 0.06),
+                                    ),
+                                    FractionallySizedBox(
+                                      widthFactor: ratio.clamp(0.0, 1.0),
+                                      child: Container(
+                                        height: 5,
+                                        decoration: BoxDecoration(
+                                          color: depleted
+                                              ? widget.textMuted
+                                              : (low
+                                                  ? widget.semanticDanger
+                                                  : (spoolColor.computeLuminance() >
+                                                              0.82 &&
+                                                          !widget.isDarkMode
+                                                      ? widget.accentPetrol
+                                                      : spoolColor)),
+                                          borderRadius:
+                                              BorderRadius.circular(3),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : _InventoryFilamentProgressBar(
+                                  ratio: ratio,
+                                  fillColor: spoolColor,
+                                  backgroundColor: widget.isDarkMode
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.black.withValues(alpha: 0.06),
                                   height: 5,
-                                  decoration: BoxDecoration(
-                                    color: depleted
-                                        ? widget.textMuted
-                                        : (low
-                                            ? widget.semanticDanger
-                                            : (spoolColor.computeLuminance() >
-                                                        0.82 &&
-                                                    !widget.isDarkMode
-                                                ? widget.accentPetrol
-                                                : spoolColor)),
-                                    borderRadius: BorderRadius.circular(3),
-                                  ),
+                                  itemId: item.id,
                                 ),
-                              ),
-                            ],
-                          ),
                         ),
                       ],
                     ),
@@ -12191,8 +12272,7 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                                 color: semanticWarning.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(100),
                                 border: Border.all(
-                                  color:
-                                      semanticWarning.withValues(alpha: 0.4),
+                                  color: semanticWarning.withValues(alpha: 0.4),
                                 ),
                               ),
                               child: const Text(
@@ -12578,18 +12658,26 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                     Expanded(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(
-                          value: widget.ratio.clamp(0.0, 1.0),
-                          minHeight: 5,
-                          backgroundColor: widget.surfaceElevated,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            widget.depleted
-                                ? widget.textMuted
-                                : (widget.low
-                                    ? widget.semanticDanger
-                                    : widget.accentPetrol),
-                          ),
-                        ),
+                        child: item.isConsumable
+                            ? LinearProgressIndicator(
+                                value: widget.ratio.clamp(0.0, 1.0),
+                                minHeight: 5,
+                                backgroundColor: widget.surfaceElevated,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  widget.depleted
+                                      ? widget.textMuted
+                                      : (widget.low
+                                          ? widget.semanticDanger
+                                          : widget.accentPetrol),
+                                ),
+                              )
+                            : _InventoryFilamentProgressBar(
+                                ratio: widget.ratio,
+                                fillColor: widget.spoolColor,
+                                backgroundColor: widget.surfaceElevated,
+                                height: 5,
+                                itemId: item.id,
+                              ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -13208,7 +13296,8 @@ class _InventoryState extends State<InventoryScreen> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add_rounded, size: 18, color: Colors.white),
+                          Icon(Icons.add_rounded,
+                              size: 18, color: Colors.white),
                           SizedBox(width: 6),
                           Text(
                             'Nuevo Material',
@@ -13463,7 +13552,7 @@ class _InventoryState extends State<InventoryScreen> {
                                 gridDelegate:
                                     const SliverGridDelegateWithMaxCrossAxisExtent(
                                   maxCrossAxisExtent: 380,
-                                    mainAxisExtent: 160,
+                                  mainAxisExtent: 160,
                                   crossAxisSpacing: 14,
                                   mainAxisSpacing: 14,
                                 ),

@@ -5,9 +5,8 @@
       "name": "SILM: Windows (Debug, FVM 3.50.1)",
       "request": "launch",
       "type": "dart",
-      "cwd": "V:\\${workspaceFolderBasename}",
-      "program": "V:\\${workspaceFolderBasename}\\lib\\main.dart",
-      "preLaunchTask": "Preparar proyecto Windows",
+      "cwd": "${workspaceFolder}",
+      "program": "${workspaceFolder}\\lib\\main.dart",
       "deviceId": "windows",
       "flutterMode": "debug"
     },
@@ -15,9 +14,8 @@
       "name": "SILM: Windows (Release)",
       "request": "launch",
       "type": "dart",
-      "cwd": "V:\\${workspaceFolderBasename}",
-      "program": "V:\\${workspaceFolderBasename}\\lib\\main.dart",
-      "preLaunchTask": "Preparar proyecto Windows",
+      "cwd": "${workspaceFolder}",
+      "program": "${workspaceFolder}\\lib\\main.dart",
       "deviceId": "windows",
       "flutterMode": "release"
     },

@@ -43,10 +43,8 @@
 				"windows"
 			],
 			"options": {
-				"cwd": "V:\\${workspaceFolderBasename}"
+				"cwd": "${workspaceFolder}"
 			},
-			"dependsOn": "Preparar proyecto Windows",
-			"dependsOrder": "sequence",
 			"group": {
 				"kind": "build",
 				"isDefault": true
@@ -69,10 +67,8 @@
 				"windows"
 			],
 			"options": {
-				"cwd": "V:\\${workspaceFolderBasename}"
+				"cwd": "${workspaceFolder}"
 			},
-			"dependsOn": "Preparar proyecto Windows",
-			"dependsOrder": "sequence",
 			"isBackground": true,
 			"problemMatcher": [],
 			"presentation": {

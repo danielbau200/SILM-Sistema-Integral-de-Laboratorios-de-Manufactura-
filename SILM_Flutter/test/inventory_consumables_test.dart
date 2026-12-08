@@ -25,7 +25,7 @@ void main() {
         id: 'template-test-filament',
         material: 'PLA',
         color: 'Negro',
-        stockActual: 500,
+        stockActual: 95,
         stockInicial: 1000,
       ),
     );
@@ -40,6 +40,54 @@ void main() {
       MaterialApp(home: InventoryScreen(vm: vm, isPinned: true)),
     );
     await tester.pump(const Duration(milliseconds: 300));
+
+    final filament =
+        vm.inventoryItems.singleWhere((item) => !item.isConsumable);
+    final filamentProgress = find.byKey(
+      ValueKey('inventory_filament_progress_${filament.id}'),
+    );
+    expect(filamentProgress, findsOneWidget);
+    final filamentFill = tester.widget<Container>(
+      find.descendant(
+        of: filamentProgress,
+        matching: find.byType(Container),
+      ),
+    );
+    final filamentDecoration = filamentFill.decoration! as BoxDecoration;
+    expect(filamentDecoration.color, const Color(0xFF888887));
+    expect(filamentDecoration.border, isNotNull);
+    final filamentCard = tester.widget<AnimatedContainer>(
+      find
+          .ancestor(
+            of: filamentProgress,
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    final consumableForCard =
+        vm.inventoryItems.singleWhere((item) => item.isConsumable);
+    final consumableCardLogo = find.byKey(
+      ValueKey('inventory_consumable_logo_${consumableForCard.id}'),
+    );
+    final consumableCard = tester.widget<AnimatedContainer>(
+      find
+          .ancestor(
+            of: consumableCardLogo,
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    expect(
+      (filamentCard.decoration! as BoxDecoration).border,
+      (consumableCard.decoration! as BoxDecoration).border,
+    );
+
+    final consumable =
+        vm.inventoryItems.singleWhere((item) => item.isConsumable);
+    expect(
+      find.byKey(ValueKey('inventory_filament_progress_${consumable.id}')),
+      findsNothing,
+    );
 
     expect(find.byKey(const ValueKey('inventory_consumables_filter')),
         findsNothing);
@@ -83,11 +131,11 @@ void main() {
       ),
       findsNothing,
     );
-    final consumable = vm.inventoryItems.singleWhere(
+    final consumableItem = vm.inventoryItems.singleWhere(
       (item) => item.color == 'Boquilla de prueba',
     );
     final consumableLogo = find.byKey(
-      ValueKey('inventory_consumable_logo_${consumable.id}'),
+      ValueKey('inventory_consumable_logo_${consumableItem.id}'),
     );
     expect(consumableLogo, findsOneWidget);
     final logoImage =
@@ -98,8 +146,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(consumableLogo, findsOneWidget);
 
-    expect(find.byKey(const ValueKey('inventory_status_filter')), findsOneWidget);
-    for (final label in ['Todos', 'En uso', 'Sellado', 'Bajo stock', 'Agotados']) {
+    expect(
+        find.byKey(const ValueKey('inventory_status_filter')), findsOneWidget);
+    for (final label in [
+      'Todos',
+      'En uso',
+      'Sellado',
+      'Bajo stock',
+      'Agotados'
+    ]) {
       expect(find.byTooltip(label), findsOneWidget);
     }
     await tester.tap(find.byKey(const ValueKey('inventory_status_bajo_stock')));
@@ -110,11 +165,9 @@ void main() {
     await tester.pump();
     expect(consumableLogo, findsOneWidget);
 
-    expect(
-        find.byKey(const ValueKey('new_consumable_button')), findsNothing);
+    expect(find.byKey(const ValueKey('new_consumable_button')), findsNothing);
     expect(find.byKey(const ValueKey('new_spool_button')), findsNothing);
-    final newMaterialButton =
-        find.byKey(const ValueKey('new_material_button'));
+    final newMaterialButton = find.byKey(const ValueKey('new_material_button'));
     expect(newMaterialButton, findsOneWidget);
     await tester.tap(newMaterialButton);
     await tester.pumpAndSettle();

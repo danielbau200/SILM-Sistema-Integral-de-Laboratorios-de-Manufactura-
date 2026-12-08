@@ -23,12 +23,8 @@ La configuración de CMake de Windows también bloquea compilaciones si no se
 está usando Flutter 3.50.1, para evitar que una ejecución con el SDK global
 reemplace silenciosamente el motor correcto.
 También puedes seleccionar **SILM: Windows (Release)** en Run and Debug y
-pulsar F5. La tarea de preparación asigna temporalmente `V:` a la carpeta contenedora
-y compila desde `V:\SILM_Flutter` para mantener corta la ruta y evitar
-un error de CMake al compilar desde la raíz de una unidad. Si `V:` apunta a
-una ruta antigua que ya no existe, o al directorio anterior del proyecto, el
-script la reasigna; si apunta a otra ubicación existente, detiene la ejecución
-para no modificar una unidad válida.
+pulsar F5. Las configuraciones de Windows usan siempre la ruta real de
+`${workspaceFolder}` para evitar conflictos en el caché de CMake.
 
 Para depurar, abre `SILM.code-workspace` o directamente la carpeta
 `SILM_Flutter` (no una carpeta padre como `proyectos`) y selecciona

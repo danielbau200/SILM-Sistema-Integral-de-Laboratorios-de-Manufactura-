@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import 'consumable_category_icon.dart';
 import 'theme.dart';
 
 // ============================================================================
@@ -40,6 +41,21 @@ class AnalyticsPalette {
   // Pista de barras e iconos neutros
   static Color get track =>
       isDark ? const Color(0xFF22242B) : const Color(0xFFECEFF4);
+  static Color get distributionOutline =>
+      isDark ? const Color(0xFFD4D4D8) : const Color(0xFF475569);
+
+  static const distributionColors = [
+    Color(0xFF3B82F6),
+    Color(0xFFEC4899),
+    Color(0xFFF97316),
+    Color(0xFF10B981),
+    Color(0xFF8B5CF6),
+    Color(0xFFEAB308),
+    Color(0xFF06B6D4),
+    Color(0xFFEF4444),
+    Color(0xFF84CC16),
+    Color(0xFFF43F5E),
+  ];
 
   // Fondo para segmentos activos
   static Color get segmentActiveBg =>
@@ -782,6 +798,7 @@ class KpiBloque extends StatelessWidget {
   final String sublabel;
   final String? comparisonBadge;
   final bool isPositiveComparison;
+  final bool compact;
 
   const KpiBloque({
     super.key,
@@ -792,6 +809,7 @@ class KpiBloque extends StatelessWidget {
     required this.sublabel,
     this.comparisonBadge,
     this.isPositiveComparison = true,
+    this.compact = false,
   });
 
   @override
@@ -804,13 +822,13 @@ class KpiBloque extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+                fontSize: compact ? 12 : 13,
+                fontWeight: compact ? FontWeight.w600 : FontWeight.w500,
                 color: AnalyticsPalette.textSecondary,
                 fontFamily: 'Inter',
               ),
             ),
-        const SizedBox(height: 6),
+        SizedBox(height: compact ? 4 : 6),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
@@ -822,7 +840,7 @@ class KpiBloque extends StatelessWidget {
               Text(
                 value,
                 style: TextStyle(
-                  fontSize: 42,
+                  fontSize: compact ? 34 : 42,
                   fontWeight: FontWeight.w600,
                   color: AnalyticsPalette.textPrimary,
                   fontFamily: 'Inter',
@@ -834,7 +852,7 @@ class KpiBloque extends StatelessWidget {
               Text(
                 unit,
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: compact ? 13 : 15,
                   fontWeight: FontWeight.w500,
                   color: AnalyticsPalette.textSecondary,
                   fontFamily: 'Inter',
@@ -843,7 +861,7 @@ class KpiBloque extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: compact ? 3 : 4),
         Wrap(
           spacing: 6,
           runSpacing: 4,
@@ -854,7 +872,7 @@ class KpiBloque extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: compact ? 11.5 : 12,
                 color: AnalyticsPalette.textSecondary,
                 fontFamily: 'Inter',
               ),
@@ -897,33 +915,49 @@ class BarraProgreso extends StatelessWidget {
   final double percentage; // 0.0 a 1.0
   final Color? fillColor;
   final double height;
+  final Color? borderColor;
+  final double borderWidth;
 
   const BarraProgreso({
     super.key,
     required this.percentage,
     this.fillColor,
     this.height = 6.0,
+    this.borderColor,
+    this.borderWidth = 1,
   });
 
   @override
   Widget build(BuildContext context) {
     final clamped = percentage.clamp(0.0, 1.0);
-    return Container(
-      height: height,
+    final barHeight = borderColor == null ? height : height - borderWidth * 2;
+    final bar = Container(
+      height: barHeight,
       decoration: BoxDecoration(
         color: AnalyticsPalette.track,
-        borderRadius: BorderRadius.circular(height / 2),
+        borderRadius: BorderRadius.circular(barHeight / 2),
       ),
       child: FractionallySizedBox(
         alignment: Alignment.centerLeft,
         widthFactor: clamped,
         child: Container(
+          height: barHeight,
           decoration: BoxDecoration(
             color: fillColor ?? AnalyticsPalette.accent,
-            borderRadius: BorderRadius.circular(height / 2),
+            borderRadius: BorderRadius.circular(barHeight / 2),
           ),
         ),
       ),
+    );
+    if (borderColor == null) return bar;
+    return Container(
+      height: height,
+      padding: EdgeInsets.all(borderWidth),
+      decoration: BoxDecoration(
+        color: borderColor,
+        borderRadius: BorderRadius.circular(height / 2),
+      ),
+      child: bar,
     );
   }
 }
@@ -1040,39 +1074,49 @@ class DetalleResumen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'CATEGORÍAS DE USO',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'IMPRESIONES CON MAYOR CONSUMO',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'MATERIALES Y COLORES',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 12),
-          // Encabezado
-          Text(
-            'Resumen del ciclo',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: AnalyticsPalette.textPrimary,
-              fontFamily: 'Inter',
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            periodDescription,
-            style: TextStyle(
-              fontSize: 12,
-              color: AnalyticsPalette.textSecondary,
-              fontFamily: 'Inter',
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final title = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Resumen del ciclo',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AnalyticsPalette.textPrimary,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    periodDescription,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AnalyticsPalette.textSecondary,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                ],
+              );
+              if (constraints.maxWidth < 560) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    title,
+                    const SizedBox(height: 10),
+                    _buildInvestmentToggle(),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: title),
+                  const SizedBox(width: 16),
+                  _buildInvestmentToggle(),
+                ],
+              );
+            },
           ),
 
           if (filterBanner != null) ...[
@@ -1080,41 +1124,27 @@ class DetalleResumen extends StatelessWidget {
             filterBanner!,
           ],
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
 
           // KPI cards wrap when the analytics detail column is narrow.
           LayoutBuilder(
             builder: (context, constraints) {
               final kpis = <Widget>[
                 KpiBloque(
-                  label: 'Inversión',
-                  labelWidget: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Inversión en',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: AnalyticsPalette.textSecondary,
-                          fontFamily: 'Inter',
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      _buildInvestmentToggle(),
-                    ],
-                  ),
+                  label: 'INVERSIÓN',
                   value: '\$${totalInversion.toStringAsFixed(2)}',
                   unit: 'MXN',
                   sublabel: investmentSublabel,
                   comparisonBadge: comparisonInversionDelta,
                   isPositiveComparison: isComparisonInversionPositive,
+                  compact: true,
                 ),
                 KpiBloque(
                   label: 'MATERIAL CONSUMIDO',
                   value: totalKg.toStringAsFixed(2),
                   unit: 'kg',
                   sublabel: 'en $totalTandas tandas',
+                  compact: true,
                 ),
                 KpiBloque(
                   label: 'PIEZAS FABRICADAS',
@@ -1122,18 +1152,20 @@ class DetalleResumen extends StatelessWidget {
                   unit: 'uds',
                   sublabel:
                       '~${avgPiezasPorTanda.toStringAsFixed(1)} por tanda',
+                  compact: true,
                 ),
                 KpiBloque(
                   label: 'PEDIDOS',
                   value: '$totalPedidos',
                   unit: totalPedidos == 1 ? 'pedido' : 'pedidos',
                   sublabel: '$totalPedidoItems artículos',
+                  compact: true,
                 ),
               ];
 
-              if (constraints.maxWidth < 1200) {
-                final columns = constraints.maxWidth < 600 ? 1 : 2;
-                const spacing = 16.0;
+              if (constraints.maxWidth < 1000) {
+                final columns = constraints.maxWidth < 620 ? 1 : 2;
+                const spacing = 20.0;
                 final itemWidth =
                     (constraints.maxWidth - spacing * (columns - 1)) / columns;
                 return Wrap(
@@ -1141,7 +1173,13 @@ class DetalleResumen extends StatelessWidget {
                   runSpacing: 20,
                   children: [
                     for (final kpi in kpis)
-                      SizedBox(width: itemWidth, child: kpi),
+                      SizedBox(
+                        width: itemWidth,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: kpi,
+                        ),
+                      ),
                   ],
                 );
               }
@@ -1149,21 +1187,18 @@ class DetalleResumen extends StatelessWidget {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: kpis[0]),
-                  _buildDivider(),
-                  Expanded(child: kpis[1]),
-                  _buildDivider(),
-                  Expanded(child: kpis[2]),
-                  _buildDivider(),
-                  Expanded(child: kpis[3]),
+                  for (var index = 0; index < kpis.length; index++) ...[
+                    if (index > 0) const SizedBox(width: 24),
+                    Expanded(child: kpis[index]),
+                  ],
                 ],
               );
             },
           ),
 
-          const SizedBox(height: 28),
-          Divider(color: AnalyticsPalette.border, height: 1),
           const SizedBox(height: 22),
+          Divider(color: AnalyticsPalette.border, height: 1),
+          const SizedBox(height: 16),
 
           // Subtítulo Evolución mensual y resumen de pedidos
           Wrap(
@@ -1175,7 +1210,7 @@ class DetalleResumen extends StatelessWidget {
               Text(
                 'Evolución mensual',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: AnalyticsPalette.textPrimary,
                   fontFamily: 'Inter',
@@ -1189,7 +1224,7 @@ class DetalleResumen extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
           // Gráfica de curva suave
           chartWidget,
@@ -1207,15 +1242,6 @@ class DetalleResumen extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildDivider() {
-    return Container(
-      width: 1,
-      height: 72,
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      color: AnalyticsPalette.border,
     );
   }
 
@@ -1345,7 +1371,6 @@ class DetalleProyectos extends StatelessWidget {
                 Divider(color: AnalyticsPalette.border, height: 1),
             itemBuilder: (context, index) {
               final proj = projects[index];
-              final numStr = (index + 1).toString().padLeft(2, '0');
               final weightStr = proj.grams >= 1000
                   ? '${(proj.grams / 1000).toStringAsFixed(2)} kg'
                   : '${proj.grams.toStringAsFixed(0)} g';
@@ -1359,20 +1384,6 @@ class DetalleProyectos extends StatelessWidget {
                       const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
                   child: Row(
                     children: [
-                      // Número (01, 02...)
-                      SizedBox(
-                        width: 30,
-                        child: Text(
-                          numStr,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AnalyticsPalette.textSecondary,
-                            fontFamily: 'Inter',
-                          ),
-                        ),
-                      ),
-
                       // Nombre y tandas
                       Expanded(
                         flex: 3,
@@ -1688,6 +1699,7 @@ class DetalleAlmacen extends StatelessWidget {
       ({
         String name,
         Color color,
+        bool isConsumable,
         double remainingGrams,
         double percentage,
       })> spools;
@@ -1825,30 +1837,45 @@ class DetalleAlmacen extends StatelessWidget {
 
               return Row(
                 children: [
-                  // Punto con el color real
-                  Container(
-                    key: ValueKey('analytics_spool_color_dot_$index'),
-                    width: 14,
-                    height: 14,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AnalyticsPalette.isDark
-                            ? Colors.white.withValues(alpha: 0.9)
-                            : Colors.black.withValues(alpha: 0.35),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Container(
-                      width: 8,
-                      height: 8,
+                  if (sp.isConsumable)
+                    Container(
+                      key: ValueKey('analytics_consumable_icon_$index'),
+                      width: 26,
+                      height: 26,
                       decoration: BoxDecoration(
-                        color: sp.color,
+                        color: AnalyticsPalette.accentLight,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Icon(
+                        consumableCategoryIcon(sp.name),
+                        size: 15,
+                        color: AnalyticsPalette.accent,
+                      ),
+                    )
+                  else
+                    Container(
+                      key: ValueKey('analytics_spool_color_dot_$index'),
+                      width: 14,
+                      height: 14,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AnalyticsPalette.isDark
+                              ? Colors.white.withValues(alpha: 0.9)
+                              : Colors.black.withValues(alpha: 0.35),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: sp.color,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
-                  ),
 
                   const SizedBox(width: 10),
 
@@ -2003,130 +2030,195 @@ class DetalleComunidad extends StatelessWidget {
                 ),
               ],
             ),
-            const Spacer(),
-            InsigniaEstado.info('$totalUsers usuarios'),
           ],
         ),
 
         const SizedBox(height: 24),
 
-        // KPI Principal
-        KpiBloque(
-          label: 'Usuarios activos en el ciclo',
-          value: '$totalUsers',
-          unit: 'personas',
-          sublabel: 'que han solicitado o impreso proyectos',
-        ),
-
-        const SizedBox(height: 24),
-
-        // Barra dividida
-        ClipRRect(
-          borderRadius: BorderRadius.circular(5),
-          child: SizedBox(
-            height: 10,
-            child: Row(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final summary = KpiBloque(
+              label: 'Usuarios activos en el ciclo',
+              value: '$totalUsers',
+              unit: 'personas',
+              sublabel: 'que han solicitado o impreso proyectos',
+              compact: true,
+            );
+            final distribution = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (sPct > 0)
-                  Expanded(
-                    flex: (sPct * 100).toInt(),
-                    child: Container(color: AnalyticsPalette.accent),
+                Row(
+                  children: [
+                    Text(
+                      'Distribución por tipo',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AnalyticsPalette.textPrimary,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'Porcentaje del total',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AnalyticsPalette.textSecondary,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _buildUserTypeRow(
+                  key: 'students',
+                  icon: Icons.school_outlined,
+                  color: AnalyticsPalette.accent,
+                  title: 'Alumnos / Estudiantes',
+                  count: studentsCount,
+                  percentage: sPct,
+                ),
+                Divider(color: AnalyticsPalette.border, height: 1),
+                _buildUserTypeRow(
+                  key: 'faculty',
+                  icon: Icons.psychology_outlined,
+                  color: const Color(0xFF10B981),
+                  title: 'Docentes / Investigadores',
+                  count: facultyCount,
+                  percentage: fPct,
+                ),
+                if (othersCount > 0) ...[
+                  Divider(color: AnalyticsPalette.border, height: 1),
+                  _buildUserTypeRow(
+                    key: 'others',
+                    icon: Icons.person_outline_rounded,
+                    color: const Color(0xFFF59E0B),
+                    title: 'Otros solicitantes / Externos',
+                    count: othersCount,
+                    percentage: oPct,
                   ),
-                if (fPct > 0)
-                  Expanded(
-                    flex: (fPct * 100).toInt(),
-                    child: Container(color: const Color(0xFF10B981)),
-                  ),
-                if (oPct > 0)
-                  Expanded(
-                    flex: (oPct * 100).toInt(),
-                    child: Container(color: const Color(0xFFF59E0B)),
-                  ),
+                ],
               ],
-            ),
-          ),
-        ),
+            );
 
-        const SizedBox(height: 20),
+            if (constraints.maxWidth < 720) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  summary,
+                  const SizedBox(height: 22),
+                  distribution,
+                ],
+              );
+            }
 
-        // Desglose
-        _buildUserTypeRow(
-          icon: Icons.school_outlined,
-          color: AnalyticsPalette.accent,
-          title: 'Alumnos / Estudiantes',
-          count: studentsCount,
-          percentage: sPct,
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 230, child: summary),
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.only(left: 24),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: AnalyticsPalette.border),
+                      ),
+                    ),
+                    child: distribution,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
-        Divider(color: AnalyticsPalette.border, height: 16),
-        _buildUserTypeRow(
-          icon: Icons.psychology_outlined,
-          color: const Color(0xFF10B981),
-          title: 'Docentes / Investigadores',
-          count: facultyCount,
-          percentage: fPct,
-        ),
-        if (othersCount > 0) ...[
-          Divider(color: AnalyticsPalette.border, height: 16),
-          _buildUserTypeRow(
-            icon: Icons.person_outline_rounded,
-            color: const Color(0xFFF59E0B),
-            title: 'Otros solicitantes / Externos',
-            count: othersCount,
-            percentage: oPct,
-          ),
-        ],
       ],
     );
   }
 
   Widget _buildUserTypeRow({
+    required String key,
     required IconData icon,
     required Color color,
     required String title,
     required int count,
     required double percentage,
   }) {
-    return Row(
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 18, color: color),
           ),
-          child: Icon(icon, size: 16, color: color),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: AnalyticsPalette.textPrimary,
-            fontFamily: 'Inter',
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AnalyticsPalette.textPrimary,
+                          fontFamily: 'Inter',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '$count ${count == 1 ? 'usuario' : 'usuarios'}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AnalyticsPalette.textPrimary,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        '${(percentage * 100).round()}%',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: color,
+                          fontFamily: 'Inter',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                BarraProgreso(
+                  key: ValueKey('community_bar_$key'),
+                  percentage: percentage,
+                  fillColor: color,
+                  height: 6,
+                ),
+              ],
+            ),
           ),
-        ),
-        const Spacer(),
-        Text(
-          '$count usuarios',
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: AnalyticsPalette.textPrimary,
-            fontFamily: 'Inter',
-          ),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          '(${(percentage * 100).toStringAsFixed(0)}%)',
-          style: TextStyle(
-            fontSize: 12.5,
-            color: AnalyticsPalette.textSecondary,
-            fontFamily: 'Inter',
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -2428,11 +2520,16 @@ class DetalleComposicion extends StatelessWidget {
                       children: [
                         // Punto de color
                         Container(
-                          width: 10,
-                          height: 10,
+                          key: ValueKey('composition_color_dot_$index'),
+                          width: 18,
+                          height: 18,
                           decoration: BoxDecoration(
                             color: sl.color,
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AnalyticsPalette.distributionOutline,
+                              width: 2,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -2456,9 +2553,11 @@ class DetalleComposicion extends StatelessWidget {
                         Expanded(
                           flex: 4,
                           child: BarraProgreso(
+                            key: ValueKey('composition_bar_$index'),
                             percentage: sl.percentage,
                             fillColor: sl.color,
-                            height: 6,
+                            height: 14,
+                            borderColor: AnalyticsPalette.distributionOutline,
                           ),
                         ),
                         const SizedBox(width: 14),
@@ -2592,6 +2691,13 @@ class _SimpleDonutPainter extends CustomPainter {
         ..strokeWidth = strokeWidth
         ..strokeCap = StrokeCap.butt;
 
+      final separatorPaint = Paint()
+        ..color = AnalyticsPalette.distributionOutline
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth + 4
+        ..strokeCap = StrokeCap.butt;
+
+      canvas.drawArc(rect, startAngle, sweepAngle, false, separatorPaint);
       canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
       startAngle += sweepAngle;
     }

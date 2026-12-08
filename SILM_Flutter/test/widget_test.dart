@@ -132,8 +132,16 @@ void main() {
                   (
                     name: 'ABS Negro',
                     color: Color(0xFF111111),
+                    isConsumable: false,
                     remainingGrams: 180,
                     percentage: 0.24,
+                  ),
+                  (
+                    name: 'Consumible Boquilla de acero 0.4 mm',
+                    color: Color(0xFF888887),
+                    isConsumable: true,
+                    remainingGrams: 4,
+                    percentage: 0.67,
                   ),
                 ],
                 showAll: false,
@@ -164,6 +172,13 @@ void main() {
           .color,
       const Color(0xFF111111),
     );
+    final consumableIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const ValueKey('analytics_consumable_icon_1')),
+        matching: find.byType(Icon),
+      ),
+    );
+    expect(consumableIcon.icon, Icons.hardware_rounded);
 
     setVoxelDarkMode(false);
     await tester.pumpWidget(buildWarehouse());
@@ -171,6 +186,218 @@ void main() {
       (dotDecoration().border! as Border).top.color,
       Colors.black.withValues(alpha: 0.35),
     );
+  });
+
+  testWidgets('La gráfica de comunidad identifica cada proporción',
+      (WidgetTester tester) async {
+    final previousDarkMode = isVoxelDarkMode;
+    addTearDown(() => setVoxelDarkMode(previousDarkMode));
+    setVoxelDarkMode(true);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: voxelTheme(),
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            padding: EdgeInsets.all(24),
+            child: DetalleComunidad(
+              totalUsers: 5,
+              studentsCount: 2,
+              facultyCount: 2,
+              othersCount: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Distribución por tipo'), findsOneWidget);
+    expect(find.text('40%'), findsNWidgets(2));
+    expect(find.text('20%'), findsOneWidget);
+    expect(find.text('2 usuarios'), findsNWidgets(2));
+    expect(find.text('1 usuario'), findsOneWidget);
+    final studentBar = tester.widget<BarraProgreso>(
+      find.byKey(const ValueKey('community_bar_students')),
+    );
+    expect(studentBar.percentage, 0.4);
+    expect(studentBar.fillColor, AnalyticsPalette.accent);
+    final facultyBar = tester.widget<BarraProgreso>(
+      find.byKey(const ValueKey('community_bar_faculty')),
+    );
+    expect(facultyBar.percentage, 0.4);
+    expect(facultyBar.fillColor, const Color(0xFF10B981));
+    final otherBar = tester.widget<BarraProgreso>(
+      find.byKey(const ValueKey('community_bar_others')),
+    );
+    expect(otherBar.percentage, 0.2);
+    expect(otherBar.fillColor, const Color(0xFFF59E0B));
+  });
+
+  testWidgets('La lista de proyectos no muestra numeración ordinal',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: voxelTheme(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: DetalleProyectos(
+              projects: const [
+                (
+                  name: 'Engrane helicoidal',
+                  pieces: 3,
+                  tandas: 1,
+                  grams: 114,
+                  percentage: 0.4,
+                ),
+                (
+                  name: 'Carcasa para sensor',
+                  pieces: 2,
+                  tandas: 1,
+                  grams: 108,
+                  percentage: 0.3,
+                ),
+              ],
+              onSelectProject: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Engrane helicoidal'), findsOneWidget);
+    expect(find.text('Carcasa para sensor'), findsOneWidget);
+    expect(find.text('01'), findsNothing);
+    expect(find.text('02'), findsNothing);
+  });
+
+  testWidgets('La composición muestra colores en las barras y la leyenda',
+      (WidgetTester tester) async {
+    final previousDarkMode = isVoxelDarkMode;
+    addTearDown(() => setVoxelDarkMode(previousDarkMode));
+    setVoxelDarkMode(true);
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const blue = Color(0xFF3B82F6);
+    const black = Color(0xFF111111);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DetalleComposicion(
+            tabIndex: 0,
+            onTabChanged: (_) {},
+            slices: const [
+              (label: 'PLA', grams: 75, color: blue, percentage: 0.75),
+              (label: 'Negro', grams: 25, color: black, percentage: 0.25),
+            ],
+            totalGrams: 100,
+            dominantLabel: 'PLA',
+            dominantPercentage: 0.75,
+          ),
+        ),
+      ),
+    );
+
+    final blueSwatch = tester.widget<Container>(
+      find.byKey(const ValueKey('composition_color_dot_0')),
+    );
+    expect(
+      (blueSwatch.decoration! as BoxDecoration).color,
+      blue,
+    );
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('composition_color_dot_0')))
+          .width,
+      18,
+    );
+    expect(
+      ((blueSwatch.decoration! as BoxDecoration).border! as Border).top.width,
+      2,
+    );
+    expect(
+      ((tester
+                  .widget<Container>(
+                    find.byKey(const ValueKey('composition_color_dot_1')),
+                  )
+                  .decoration! as BoxDecoration)
+              .border! as Border)
+          .top
+          .color,
+      AnalyticsPalette.distributionOutline,
+    );
+    final blueBar = tester.widget<BarraProgreso>(
+      find.byKey(const ValueKey('composition_bar_0')),
+    );
+    expect(blueBar.fillColor, blue);
+    expect(blueBar.height, 14);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('composition_bar_0'))).height,
+      14,
+    );
+    expect(blueBar.borderColor, AnalyticsPalette.distributionOutline);
+    expect(blueBar.borderWidth, 1);
+    expect(
+      tester
+          .widget<BarraProgreso>(
+            find.byKey(const ValueKey('composition_bar_1')),
+          )
+          .fillColor,
+      black,
+    );
+  });
+
+  testWidgets('El resumen organiza los indicadores en tarjetas equilibradas',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1328, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: voxelTheme(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: DetalleResumen(
+              periodDescription: 'Lo esencial de agosto - diciembre 2026',
+              totalInversion: 1675,
+              totalKg: 0.48,
+              totalTandas: 5,
+              totalPiezas: 11,
+              totalPedidos: 2,
+              totalPedidoItems: 6,
+              avgPiezasPorTanda: 2.2,
+              peakMonth: 'DIC',
+              peakInvestment: 1675,
+              chartWidget: const SizedBox(height: 140),
+              investmentTypeIndex: 2,
+              onInvestmentTypeChanged: (_) {},
+              investmentSublabel: 'Suma de pedidos del periodo',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(KpiBloque), findsNWidgets(4));
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(900, 768);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(560, 768);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('El análisis de producción se adapta al ancho de pantalla',
@@ -201,9 +428,15 @@ void main() {
     expect(find.text('MATERIAL CONSUMIDO'), findsOneWidget);
     expect(find.text('PIEZAS FABRICADAS'), findsOneWidget);
     expect(find.text('VALOR EN MATERIAL'), findsNothing);
-    expect(find.text('CATEGORÍAS DE USO'), findsOneWidget);
-    expect(find.text('IMPRESIONES CON MAYOR CONSUMO'), findsOneWidget);
-    expect(find.text('MATERIALES Y COLORES'), findsOneWidget);
+    expect(find.text('CATEGORÍAS DE USO'), findsNothing);
+    expect(find.text('IMPRESIONES CON MAYOR CONSUMO'), findsNothing);
+    expect(find.text('MATERIALES Y COLORES'), findsNothing);
+    expect(
+      tester.widgetList<KpiBloque>(find.byType(KpiBloque)).every(
+            (kpi) => kpi.compact,
+          ),
+      isTrue,
+    );
     expect(
       tester.getSize(find.byKey(const ValueKey('detalle_resumen'))).width,
       greaterThan(800),

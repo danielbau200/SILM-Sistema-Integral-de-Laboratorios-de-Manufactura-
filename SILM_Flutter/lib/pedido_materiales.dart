@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'institutional_settings.dart';
+import 'consumable_category_icon.dart';
 import 'theme.dart' show SidebarToggleIcon, darkAppBar, voxelColorPalette;
 import 'word_inventory_exporter.dart';
 
@@ -3992,7 +3993,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                           siteName: _siteName,
                           formatWeight: _formatWeight,
                           filamentColor: _filamentColor,
-                          consumableIcon: _consumableCategoryIcon,
+                          consumableIcon: consumableCategoryIcon,
                           onEditBatch: () => _editBatch(_selectedBatchId ?? ''),
                           onDeleteBatch: () =>
                               _confirmDeleteBatch(_selectedBatchId ?? ''),
@@ -4079,7 +4080,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                               siteName: _siteName,
                               formatWeight: _formatWeight,
                               filamentColor: _filamentColor,
-                              consumableIcon: _consumableCategoryIcon,
+                              consumableIcon: consumableCategoryIcon,
                               onEditBatch: () {
                                 Navigator.of(sheetContext).pop();
                                 _editBatch(bId);
@@ -4532,67 +4533,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         ],
       ),
     );
-  }
-
-  IconData _consumableCategoryIcon(String name) {
-    final lower = name.trim().toLowerCase();
-    if (lower.contains('nozzle') ||
-        lower.contains('boquilla') ||
-        lower.contains('hotend') ||
-        lower.contains('bloque') ||
-        lower.contains('garganta')) {
-      return Icons.hardware_rounded;
-    } else if (lower.contains('cama') ||
-        lower.contains('bed') ||
-        lower.contains('pei') ||
-        lower.contains('vidrio') ||
-        lower.contains('placa') ||
-        lower.contains('lamina')) {
-      return Icons.crop_portrait_rounded;
-    } else if (lower.contains('tubo') ||
-        lower.contains('ptfe') ||
-        lower.contains('bowden') ||
-        lower.contains('manguera')) {
-      return Icons.linear_scale_rounded;
-    } else if (lower.contains('alcohol') ||
-        lower.contains('isoprop') ||
-        lower.contains('pegamento') ||
-        lower.contains('laca') ||
-        lower.contains('resina') ||
-        lower.contains('limpiador')) {
-      return Icons.sanitizer_rounded;
-    } else if (lower.contains('termistor') ||
-        lower.contains('sensor') ||
-        lower.contains('resistencia') ||
-        lower.contains('cable') ||
-        lower.contains('motor') ||
-        lower.contains('placa base')) {
-      return Icons.electric_bolt_rounded;
-    } else if (lower.contains('ventilador') ||
-        lower.contains('fan') ||
-        lower.contains('cooler') ||
-        lower.contains('disipador')) {
-      return Icons.air_rounded;
-    } else if (lower.contains('correa') ||
-        lower.contains('polea') ||
-        lower.contains('rodamiento') ||
-        lower.contains('guia') ||
-        lower.contains('husillo') ||
-        lower.contains('tornillo')) {
-      return Icons.settings_rounded;
-    } else if (lower.contains('filtro') ||
-        lower.contains('hepa') ||
-        lower.contains('carbon')) {
-      return Icons.filter_alt_outlined;
-    } else if (lower.contains('espatula') ||
-        lower.contains('pinza') ||
-        lower.contains('alicates') ||
-        lower.contains('llave') ||
-        lower.contains('herramienta') ||
-        lower.contains('calibrador')) {
-      return Icons.handyman_rounded;
-    }
-    return Icons.build_circle_outlined;
   }
 
   String _formatOrderDate(DateTime? date) {
