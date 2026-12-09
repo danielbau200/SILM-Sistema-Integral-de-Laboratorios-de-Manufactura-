@@ -219,6 +219,32 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
 
   String? _selectedBatchId;
 
+  bool get isExpanded => _expanded;
+
+  void setExpanded(bool value) {
+    setState(() => _expanded = value);
+    widget.onOrdersChanged?.call();
+  }
+
+  int get batchCount {
+    final ids = <String>{};
+    for (final order in _orders) {
+      ids.add(order.effectiveBatchId);
+    }
+    return ids.length;
+  }
+
+  int get totalItemCount {
+    var count = 0;
+    for (final order in _orders) {
+      if (!order.isConsumableOnly && order.material.isNotEmpty) {
+        count++;
+      }
+      count += order.consumableRequests.length;
+    }
+    return count;
+  }
+
   void prefillOrder({
     required String material,
     required String color,
@@ -240,6 +266,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         'Carrete agotado o con stock bajo en laboratorio',
       );
     });
+    widget.onOrdersChanged?.call();
     _showMessage(
       'Se cargó $material ($color) en el formulario de pedido.',
     );
@@ -251,7 +278,6 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
       builder: (context, setListState) {
         return _buildOrdersTable(
           context,
-          title: 'Lista de pedido',
           onStateUpdate: () {
             if (mounted) setState(() {});
             setListState(() {});
@@ -2223,120 +2249,91 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
     BuildContext context,
     double maxWidth,
   ) {
-    final colors = Theme.of(context).colorScheme;
+    if (!_expanded) {
+      return const SizedBox.shrink();
+    }
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = _OrdersPalette(isDark);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!_expanded)
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                height: 40,
-                child: ElevatedButton.icon(
-                  onPressed: () => setState(() => _expanded = true),
-                  icon: const Icon(
-                    Icons.add_rounded,
-                    size: 18,
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: palette.accentLight,
+                    borderRadius: BorderRadius.circular(9),
                   ),
-                  label: const Text(
-                    'Nuevo pedido',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Icon(
+                    Icons.post_add_rounded,
+                    size: 16,
+                    color: palette.accent,
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                    elevation: 1,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Nuevo pedido',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                    color: palette.textPrimary,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+              ],
+            ),
+            Material(
+              color: palette.cardBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: palette.border),
+              ),
+              child: InkWell(
+                onTap: () => setExpanded(false),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.close_rounded,
+                        size: 15,
+                        color: palette.textSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Cerrar formulario de pedido',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: palette.textPrimary,
+                          fontFamily: 'Inter',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          )
-        else
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(
-                            alpha:
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? 0.20
-                                    : 0.10,
-                          ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      Icons.post_add_rounded,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Nuevo pedido',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.2,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton.tonalIcon(
-                    onPressed: () => setState(() => _expanded = false),
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      size: 15,
-                    ),
-                    label: const Text(
-                      'Cerrar formulario de pedido',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor:
-                          Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white.withValues(alpha: 0.08)
-                              : const Color(0xFFF0F2F5),
-                      foregroundColor: Theme.of(context).colorScheme.onSurface,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        if (_expanded) ...[
-          const SizedBox(height: 14),
-          _buildForm(context, maxWidth),
-          const SizedBox(height: 14),
-          if (!widget.embedded) _buildOrdersTable(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _buildForm(context, maxWidth),
+        if (!widget.embedded) ...[
+          const SizedBox(height: 18),
+          _buildOrdersTable(context),
         ],
         if (_storageError != null) ...[
           const SizedBox(height: 10),
@@ -3803,11 +3800,10 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
 
   Widget _buildOrdersTable(
     BuildContext context, {
-    String title = 'Lista de pedidos',
     VoidCallback? onStateUpdate,
   }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = _OrdersPalette(isDark);
 
     void updateSelection(String bId) {
       _selectedBatchId = bId;
@@ -3832,18 +3828,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         ? (groupsMap[_selectedBatchId] ?? <_MaterialOrder>[])
         : <_MaterialOrder>[];
 
-    return Container(
+    return KeyedSubtree(
       key: const ValueKey('material_orders_list'),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161A22) : const Color(0xFFF5F6F8),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0xFFE3E6EC),
-          width: 1,
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -3855,100 +3841,83 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
               return SizedBox(
                 key: const ValueKey('material_orders_table_viewport'),
                 width: constraints.maxWidth,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: const [
-                      DataColumn(label: Text('Fecha')),
-                      DataColumn(label: Text('Proyecto')),
-                      DataColumn(label: Text('Material')),
-                      DataColumn(label: Text('Cantidad')),
-                      DataColumn(label: Text('Urgencia')),
-                      DataColumn(label: Text('Enlace')),
-                      DataColumn(label: Text('Costo')),
-                      DataColumn(label: Text('Estado')),
-                      DataColumn(label: Text('Factura')),
-                      DataColumn(label: Text('Acciones de Vista')),
-                    ],
-                    rows: const [],
+                height: 0,
+                child: ClipRect(
+                  child: OverflowBox(
+                    minHeight: 0,
+                    maxHeight: 120,
+                    alignment: Alignment.topCenter,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: DataTable(
+                        columns: const [
+                          DataColumn(label: Text('Fecha')),
+                          DataColumn(label: Text('Proyecto')),
+                          DataColumn(label: Text('Material')),
+                          DataColumn(label: Text('Cantidad')),
+                          DataColumn(label: Text('Urgencia')),
+                          DataColumn(label: Text('Enlace')),
+                          DataColumn(label: Text('Costo')),
+                          DataColumn(label: Text('Estado')),
+                          DataColumn(label: Text('Factura')),
+                          DataColumn(label: Text('Acciones de Vista')),
+                        ],
+                        rows: const [],
+                      ),
+                    ),
                   ),
                 ),
               );
             },
           ),
-          // Encabezado de la tarjeta
-          Padding(
-            key: const ValueKey('material_orders_header'),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB)
-                        .withValues(alpha: isDark ? 0.20 : 0.10),
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: const Icon(
-                    Icons.view_agenda_outlined,
-                    size: 15,
-                    color: Color(0xFF2563EB),
-                  ),
-                ),
-                Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : const Color(0xFFE3E6EC),
-          ),
           if (_orders.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.inbox_outlined,
-                      size: 40,
-                      color: theme.colorScheme.onSurfaceVariant
-                          .withValues(alpha: 0.4),
+            Container(
+              decoration: BoxDecoration(
+                color: palette.cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: palette.border, width: 1),
+                boxShadow: palette.cardShadow,
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    key: const ValueKey('material_orders_header'),
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: palette.accentLight,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Aún no hay pedidos',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    child: Icon(
+                      Icons.inventory_2_outlined,
+                      size: 24,
+                      color: palette.accent,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Completa el formulario para agregar insumos y carretes.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: const Color(0xFF667085),
-                        fontSize: 12,
-                      ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Aún no hay pedidos',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textPrimary,
+                      fontFamily: 'Inter',
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Crea una solicitud de filamento o consumibles desde el botón "Nuevo pedido".',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: palette.textSecondary,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                ],
               ),
             )
           else
@@ -3966,51 +3935,51 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                   );
                 }
 
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Panel izquierdo: Lista de lotes
-                      SizedBox(
-                        width: 240,
-                        child: _LoteListView(
-                          batchIds: allBatchIds,
-                          groupsMap: groupsMap,
-                          selectedBatchId: _selectedBatchId,
-                          formatOrderDate: _formatOrderDate,
-                          onSelectBatch: updateSelection,
-                        ),
+                final railWidth = constraints.maxWidth < 980 ? 256.0 : 300.0;
+                final railGap = constraints.maxWidth < 980 ? 18.0 : 22.0;
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Panel izquierdo: Rail flotante de solicitudes
+                    SizedBox(
+                      width: railWidth,
+                      child: _LoteListView(
+                        batchIds: allBatchIds,
+                        groupsMap: groupsMap,
+                        selectedBatchId: _selectedBatchId,
+                        formatOrderDate: _formatOrderDate,
+                        onSelectBatch: updateSelection,
                       ),
-                      const SizedBox(width: 16),
-                      // Panel derecho: Detalle del lote
-                      Expanded(
-                        child: _LoteDetalle(
-                          batchId: _selectedBatchId ?? '',
-                          orders: selectedGroupOrders,
-                          formatOrderDate: _formatOrderDate,
-                          onOpenLink: _openPageLink,
-                          siteName: _siteName,
-                          formatWeight: _formatWeight,
-                          filamentColor: _filamentColor,
-                          consumableIcon: consumableCategoryIcon,
-                          onEditBatch: () => _editBatch(_selectedBatchId ?? ''),
-                          onDeleteBatch: () =>
-                              _confirmDeleteBatch(_selectedBatchId ?? ''),
-                          onEditOrder: _editOrder,
-                          onRemoveOrder: _removeOrder,
-                          onShowOrderDetails: _showOrderDetails,
-                          onEditConsumable: _editConsumable,
-                          onRemoveConsumable: _removeConsumable,
-                          onReceiveConsumables: () =>
-                              _receiveConsumablesBatch(_selectedBatchId ?? ''),
-                          onExportBatchWord: (batchId) {
-                            _exportOrdersToWord(specificBatchId: batchId);
-                          },
-                        ),
+                    ),
+                    SizedBox(width: railGap),
+                    // Panel derecho: Tarjeta de detalle del pedido
+                    Expanded(
+                      child: _LoteDetalle(
+                        batchId: _selectedBatchId ?? '',
+                        orders: selectedGroupOrders,
+                        formatOrderDate: _formatOrderDate,
+                        onOpenLink: _openPageLink,
+                        siteName: _siteName,
+                        formatWeight: _formatWeight,
+                        filamentColor: _filamentColor,
+                        consumableIcon: consumableCategoryIcon,
+                        onEditBatch: () => _editBatch(_selectedBatchId ?? ''),
+                        onDeleteBatch: () =>
+                            _confirmDeleteBatch(_selectedBatchId ?? ''),
+                        onEditOrder: _editOrder,
+                        onRemoveOrder: _removeOrder,
+                        onShowOrderDetails: _showOrderDetails,
+                        onEditConsumable: _editConsumable,
+                        onRemoveConsumable: _removeConsumable,
+                        onReceiveConsumables: () =>
+                            _receiveConsumablesBatch(_selectedBatchId ?? ''),
+                        onExportBatchWord: (batchId) {
+                          _exportOrdersToWord(specificBatchId: batchId);
+                        },
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -4027,97 +3996,96 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
     required List<_MaterialOrder> selectedOrders,
     required ValueChanged<String> onSelectBatch,
   }) {
-    return Padding(
-      padding: const EdgeInsets.all(14),
-      child: _LoteListView(
-        batchIds: allBatchIds,
-        groupsMap: groupsMap,
-        selectedBatchId: selectedBatchId,
-        formatOrderDate: _formatOrderDate,
-        onSelectBatch: (bId) {
-          onSelectBatch(bId);
-          showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (sheetContext) {
-              return DraggableScrollableSheet(
-                initialChildSize: 0.85,
-                minChildSize: 0.5,
-                maxChildSize: 0.95,
-                builder: (_, scrollController) {
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF1E222B)
-                          : Colors.white,
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(20)),
-                    ),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 36,
-                            height: 4,
-                            margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.grey.withValues(alpha: 0.3),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
+    final palette =
+        _OrdersPalette(Theme.of(context).brightness == Brightness.dark);
+    return _LoteListView(
+      batchIds: allBatchIds,
+      groupsMap: groupsMap,
+      selectedBatchId: selectedBatchId,
+      formatOrderDate: _formatOrderDate,
+      onSelectBatch: (bId) {
+        onSelectBatch(bId);
+        showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (sheetContext) {
+            return DraggableScrollableSheet(
+              initialChildSize: 0.85,
+              minChildSize: 0.5,
+              maxChildSize: 0.95,
+              builder: (_, scrollController) {
+                return Container(
+                  decoration: BoxDecoration(
+                    color: palette.cardBg,
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(20)),
+                    border: Border.all(color: palette.border),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: palette.textSecondary.withValues(alpha: 0.3),
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            controller: scrollController,
-                            child: _LoteDetalle(
-                              batchId: bId,
-                              orders: groupsMap[bId] ?? [],
-                              formatOrderDate: _formatOrderDate,
-                              onOpenLink: _openPageLink,
-                              siteName: _siteName,
-                              formatWeight: _formatWeight,
-                              filamentColor: _filamentColor,
-                              consumableIcon: consumableCategoryIcon,
-                              onEditBatch: () {
-                                Navigator.of(sheetContext).pop();
-                                _editBatch(bId);
-                              },
-                              onDeleteBatch: () {
-                                Navigator.of(sheetContext).pop();
-                                _confirmDeleteBatch(bId);
-                              },
-                              onEditOrder: _editOrder,
-                              onRemoveOrder: (order) async {
-                                Navigator.of(sheetContext).pop();
-                                await _removeOrder(order);
-                              },
-                              onShowOrderDetails: _showOrderDetails,
-                              onEditConsumable: _editConsumable,
-                              onRemoveConsumable: (order, idx) async {
-                                Navigator.of(sheetContext).pop();
-                                await _removeConsumable(order, idx);
-                              },
-                              onReceiveConsumables: () =>
-                                  _receiveConsumablesBatch(bId),
-                              onExportBatchWord: (_) {
-                                Navigator.of(sheetContext).pop();
-                                _exportOrdersToWord(specificBatchId: bId);
-                              },
-                            ),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          controller: scrollController,
+                          child: _LoteDetalle(
+                            batchId: bId,
+                            orders: groupsMap[bId] ?? [],
+                            embeddedInSheet: true,
+                            formatOrderDate: _formatOrderDate,
+                            onOpenLink: _openPageLink,
+                            siteName: _siteName,
+                            formatWeight: _formatWeight,
+                            filamentColor: _filamentColor,
+                            consumableIcon: consumableCategoryIcon,
+                            onEditBatch: () {
+                              Navigator.of(sheetContext).pop();
+                              _editBatch(bId);
+                            },
+                            onDeleteBatch: () {
+                              Navigator.of(sheetContext).pop();
+                              _confirmDeleteBatch(bId);
+                            },
+                            onEditOrder: _editOrder,
+                            onRemoveOrder: (order) async {
+                              Navigator.of(sheetContext).pop();
+                              await _removeOrder(order);
+                            },
+                            onShowOrderDetails: _showOrderDetails,
+                            onEditConsumable: _editConsumable,
+                            onRemoveConsumable: (order, idx) async {
+                              Navigator.of(sheetContext).pop();
+                              await _removeConsumable(order, idx);
+                            },
+                            onReceiveConsumables: () =>
+                                _receiveConsumablesBatch(bId),
+                            onExportBatchWord: (_) {
+                              Navigator.of(sheetContext).pop();
+                              _exportOrdersToWord(specificBatchId: bId);
+                            },
                           ),
                         ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
-          );
-        },
-      ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 
@@ -4925,32 +4893,12 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
   }
 
   BoxDecoration _cardDecoration(ThemeData theme) {
-    final isDark = theme.brightness == Brightness.dark;
+    final palette = _OrdersPalette(theme.brightness == Brightness.dark);
     return BoxDecoration(
-      color: theme.colorScheme.surface,
+      color: palette.cardBg,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.08)
-            : const Color(0xFFE8EAEE),
-        width: 1,
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(
-            alpha: isDark ? 0.35 : 0.04,
-          ),
-          blurRadius: 20,
-          offset: const Offset(0, 6),
-        ),
-        BoxShadow(
-          color: Colors.black.withValues(
-            alpha: isDark ? 0.20 : 0.015,
-          ),
-          blurRadius: 4,
-          offset: const Offset(0, 1),
-        ),
-      ],
+      border: Border.all(color: palette.border, width: 1),
+      boxShadow: palette.cardShadow,
     );
   }
 
@@ -5675,8 +5623,218 @@ String _normalizeSpanish(String input) {
 }
 
 // ---------------------------------------------------------------------------
-// MASTER-DETAIL: WIDGETS PARA LA LISTA DE PEDIDOS (LOTES)
+// PALETA Y WIDGETS MASTER-DETAIL (ESTILO ANÁLISIS DE PRODUCCIÓN)
 // ---------------------------------------------------------------------------
+
+class _OrdersPalette {
+  final bool isDark;
+  const _OrdersPalette(this.isDark);
+
+  Color get background =>
+      isDark ? const Color(0xFF0E0F12) : const Color(0xFFF7F8FA);
+  Color get cardBg =>
+      isDark ? const Color(0xFF16171C) : const Color(0xFFFFFFFF);
+  Color get border =>
+      isDark ? const Color(0xFF24262E) : const Color(0xFFE6E8EE);
+  Color get textPrimary =>
+      isDark ? const Color(0xFFF4F4F5) : const Color(0xFF111827);
+  Color get textSecondary =>
+      isDark ? const Color(0xFFA1A1AA) : const Color(0xFF5B6472);
+  Color get accent =>
+      isDark ? const Color(0xFF4F75FF) : const Color(0xFF2F5BEA);
+  Color get accentLight =>
+      isDark ? const Color(0xFF1E2540) : const Color(0xFFEEF2FF);
+  Color get accentDark =>
+      isDark ? const Color(0xFF8DA4FF) : const Color(0xFF2347C5);
+  Color get track =>
+      isDark ? const Color(0xFF22242B) : const Color(0xFFECEFF4);
+  Color get segmentActiveBg =>
+      isDark ? const Color(0xFF262933) : const Color(0xFFFFFFFF);
+
+  Color get greenText =>
+      isDark ? const Color(0xFF4ADE80) : const Color(0xFF17663A);
+  Color get greenBg =>
+      isDark ? const Color(0xFF132D21) : const Color(0xFFE7F5EC);
+  Color get amberText =>
+      isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+  Color get amberBg =>
+      isDark ? const Color(0xFF332410) : const Color(0xFFFEF3C7);
+  Color get redText =>
+      isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C);
+  Color get redBg =>
+      isDark ? const Color(0xFF361818) : const Color(0xFFFEE2E2);
+
+  List<BoxShadow> get cardShadow => isDark
+      ? const []
+      : const [
+          BoxShadow(
+            color: Color.fromRGBO(16, 24, 40, 0.04),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+        ];
+}
+
+String _formatOrderMoney(double value) => value.truncateToDouble() == value
+    ? '\$${value.toStringAsFixed(0)}'
+    : '\$${value.toStringAsFixed(2)}';
+
+class _OrdersSegmentBar extends StatelessWidget {
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+  final _OrdersPalette palette;
+
+  const _OrdersSegmentBar({
+    required this.labels,
+    required this.selectedIndex,
+    required this.onChanged,
+    required this.palette,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: palette.track,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: palette.border, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            InkWell(
+              onTap: () => onChanged(i),
+              borderRadius: BorderRadius.circular(7),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: selectedIndex == i
+                      ? palette.segmentActiveBg
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(7),
+                  boxShadow: selectedIndex == i ? palette.cardShadow : null,
+                ),
+                child: Text(
+                  labels[i],
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight:
+                        selectedIndex == i ? FontWeight.w600 : FontWeight.w500,
+                    color: selectedIndex == i
+                        ? palette.textPrimary
+                        : palette.textSecondary,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrdersKpiBlock extends StatelessWidget {
+  final String label;
+  final String value;
+  final String unit;
+  final String sublabel;
+  final Color? accentDotColor;
+  final _OrdersPalette palette;
+
+  const _OrdersKpiBlock({
+    required this.label,
+    required this.value,
+    required this.unit,
+    required this.sublabel,
+    this.accentDotColor,
+    required this.palette,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.7,
+            color: palette.textSecondary,
+            fontFamily: 'Inter',
+          ),
+        ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (accentDotColor != null) ...[
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, bottom: 2),
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: accentDotColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textPrimary,
+                  fontFamily: 'Inter',
+                  letterSpacing: -0.8,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (unit.isNotEmpty) ...[
+                const SizedBox(width: 5),
+                Text(
+                  unit,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: palette.textSecondary,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          sublabel,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            color: palette.textSecondary,
+            fontFamily: 'Inter',
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _LoteListView extends StatelessWidget {
   final List<String> batchIds;
@@ -5695,41 +5853,133 @@ class _LoteListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const ClampingScrollPhysics(),
-      itemCount: batchIds.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final bId = batchIds[index];
-        final ordersInBatch = groupsMap[bId] ?? const [];
-        final isSelected = bId == selectedBatchId;
+    final palette =
+        _OrdersPalette(Theme.of(context).brightness == Brightness.dark);
 
-        // Calcular ítems, fecha y total del lote
-        DateTime? date;
-        var itemCount = 0;
-        var totalCost = 0.0;
-        for (final o in ordersInBatch) {
-          date ??= o.createdAt;
-          if (!o.isConsumableOnly && o.material.isNotEmpty) {
-            itemCount++;
-            totalCost += o.cost;
-          }
-          itemCount += o.consumableRequests.length;
-          for (final c in o.consumableRequests) {
-            totalCost += c.cost;
-          }
+    var grandTotal = 0.0;
+    final summaries = <({
+      String batchId,
+      String dateText,
+      int itemCount,
+      double totalCost,
+    })>[];
+
+    for (final bId in batchIds) {
+      final ordersInBatch = groupsMap[bId] ?? const [];
+      DateTime? date;
+      var itemCount = 0;
+      var totalCost = 0.0;
+      for (final o in ordersInBatch) {
+        date ??= o.createdAt;
+        if (!o.isConsumableOnly && o.material.isNotEmpty) {
+          itemCount++;
+          totalCost += o.cost;
         }
+        itemCount += o.consumableRequests.length;
+        for (final c in o.consumableRequests) {
+          totalCost += c.cost;
+        }
+      }
+      grandTotal += totalCost;
+      summaries.add((
+        batchId: bId,
+        dateText: formatOrderDate(date),
+        itemCount: itemCount,
+        totalCost: totalCost,
+      ));
+    }
 
-        return _LoteListItem(
-          key: ValueKey('lote_item_$bId'),
-          dateText: formatOrderDate(date),
-          itemCount: itemCount,
-          totalCost: totalCost,
-          isSelected: isSelected,
-          onTap: () => onSelectBatch(bId),
-        );
-      },
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: palette.cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: palette.border, width: 1),
+        boxShadow: palette.cardShadow,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            key: const ValueKey('material_orders_header'),
+            padding: const EdgeInsets.fromLTRB(12, 2, 10, 10),
+            child: Row(
+              children: [
+                Text(
+                  'SOLICITUDES',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: palette.textSecondary,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: palette.track,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '${batchIds.length}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textSecondary,
+                      fontFamily: 'Inter',
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final item in summaries)
+            _LoteListItem(
+              key: ValueKey('lote_item_${item.batchId}'),
+              dateText: item.dateText,
+              itemCount: item.itemCount,
+              totalCost: item.totalCost,
+              isSelected: item.batchId == selectedBatchId,
+              onTap: () => onSelectBatch(item.batchId),
+            ),
+          if (batchIds.length > 1) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, thickness: 1, color: palette.border),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
+              child: Row(
+                children: [
+                  Text(
+                    'Total acumulado',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: palette.textSecondary,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _formatOrderMoney(grandTotal),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textPrimary,
+                      fontFamily: 'Inter',
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -5752,22 +6002,9 @@ class _LoteListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final bgColor = isSelected
-        ? (isDark ? const Color(0xFF1E2B45) : const Color(0xFFEAF1FF))
-        : (isDark ? const Color(0xFF1A1F2B) : Colors.white);
-
-    final borderColor = isSelected
-        ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.60 : 0.40)
-        : (isDark
-            ? Colors.white.withValues(alpha: 0.08)
-            : const Color(0xFFE3E6EC));
-
-    final totalFormatted = totalCost.truncateToDouble() == totalCost
-        ? '\$${totalCost.toStringAsFixed(0)}'
-        : '\$${totalCost.toStringAsFixed(2)}';
+    final palette =
+        _OrdersPalette(Theme.of(context).brightness == Brightness.dark);
+    final totalFormatted = _formatOrderMoney(totalCost);
 
     return Material(
       color: Colors.transparent,
@@ -5775,46 +6012,80 @@ class _LoteListItem extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
-            color: bgColor,
+            color: isSelected ? palette.accentLight : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: borderColor,
-              width: isSelected ? 1.5 : 1.0,
-            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
             children: [
-              Text(
-                dateText,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  letterSpacing: -0.2,
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: isSelected ? palette.accent : palette.track,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.receipt_long_rounded,
+                  size: 17,
+                  color: isSelected ? Colors.white : palette.textSecondary,
                 ),
               ),
-              const SizedBox(height: 3),
-              Text(
-                '$itemCount ${itemCount == 1 ? "ítem" : "ítems"}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF667085),
-                  fontWeight: FontWeight.w500,
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      dateText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w500,
+                        color: palette.textPrimary,
+                        fontFamily: 'Inter',
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '$itemCount ${itemCount == 1 ? "artículo" : "artículos"}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: palette.textSecondary,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(width: 6),
               Text(
                 totalFormatted,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF2563EB),
-                  letterSpacing: -0.2,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? palette.accentDark : palette.textPrimary,
+                  fontFamily: 'Inter',
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: isSelected
+                    ? palette.accent
+                    : palette.textSecondary.withValues(alpha: 0.6),
               ),
             ],
           ),
@@ -5827,6 +6098,7 @@ class _LoteListItem extends StatelessWidget {
 class _LoteDetalle extends StatelessWidget {
   final String batchId;
   final List<_MaterialOrder> orders;
+  final bool embeddedInSheet;
   final String Function(DateTime?) formatOrderDate;
   final Future<void> Function(String) onOpenLink;
   final String Function(String) siteName;
@@ -5847,6 +6119,7 @@ class _LoteDetalle extends StatelessWidget {
   const _LoteDetalle({
     required this.batchId,
     required this.orders,
+    this.embeddedInSheet = false,
     required this.formatOrderDate,
     required this.onOpenLink,
     required this.siteName,
@@ -5864,14 +6137,38 @@ class _LoteDetalle extends StatelessWidget {
     required this.onExportBatchWord,
   });
 
+  static int _urgencyRank(String urgency) {
+    final lower = urgency.trim().toLowerCase();
+    if (lower.contains('rojo') || lower.contains('alta')) return 2;
+    if (lower.contains('amarillo') || lower.contains('media')) return 1;
+    return 0;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final palette =
+        _OrdersPalette(Theme.of(context).brightness == Brightness.dark);
 
     DateTime? batchDate;
     var totalCost = 0.0;
+    var filamentCount = 0;
+    var consumableCount = 0;
+    var totalGrams = 0.0;
+    var highCount = 0;
+    var mediumCount = 0;
+    var lowCount = 0;
     final flatItems = <_LoteFlatItem>[];
+
+    void countUrgency(String urgency) {
+      final rank = _urgencyRank(urgency);
+      if (rank == 2) {
+        highCount++;
+      } else if (rank == 1) {
+        mediumCount++;
+      } else {
+        lowCount++;
+      }
+    }
 
     for (final order in orders) {
       batchDate ??= order.createdAt;
@@ -5883,6 +6180,11 @@ class _LoteDetalle extends StatelessWidget {
           cost: order.cost,
         ));
         totalCost += order.cost;
+        filamentCount++;
+        if (order.spoolGrams != null && order.spoolGrams! > 0) {
+          totalGrams += order.spoolGrams!;
+        }
+        countUrgency(order.urgency);
       }
       for (var i = 0; i < order.consumableRequests.length; i++) {
         final req = order.consumableRequests[i];
@@ -5894,219 +6196,397 @@ class _LoteDetalle extends StatelessWidget {
           cost: req.cost,
         ));
         totalCost += req.cost;
+        consumableCount++;
+        countUrgency(req.urgency);
       }
     }
 
-    final totalFormatted = totalCost.truncateToDouble() == totalCost
-        ? '\$${totalCost.toStringAsFixed(0)}'
-        : '\$${totalCost.toStringAsFixed(2)}';
+    final totalFormatted = _formatOrderMoney(totalCost);
+    final compositionParts = <String>[
+      if (filamentCount > 0)
+        '$filamentCount ${filamentCount == 1 ? "filamento" : "filamentos"}',
+      if (consumableCount > 0)
+        '$consumableCount ${consumableCount == 1 ? "consumible" : "consumibles"}',
+    ];
+    final compositionSummary =
+        compositionParts.isEmpty ? 'Sin artículos' : compositionParts.join(' · ');
+
+    final String volumeValue;
+    final String volumeUnit;
+    final String volumeSublabel;
+    if (filamentCount > 0) {
+      if (totalGrams >= 1000) {
+        final kg = totalGrams / 1000.0;
+        volumeValue =
+            kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toStringAsFixed(2);
+        volumeUnit = 'kg';
+      } else if (totalGrams > 0) {
+        volumeValue = totalGrams.toStringAsFixed(0);
+        volumeUnit = 'g';
+      } else {
+        volumeValue = '$filamentCount';
+        volumeUnit = filamentCount == 1 ? 'carrete' : 'carretes';
+      }
+      volumeSublabel = compositionSummary;
+    } else {
+      volumeValue = '$consumableCount';
+      volumeUnit = consumableCount == 1 ? 'insumo' : 'insumos';
+      volumeSublabel = 'Solo consumibles';
+    }
+
+    final String priorityLabel;
+    final Color priorityDotColor;
+    if (highCount > 0) {
+      priorityLabel = 'Alta';
+      priorityDotColor = palette.redText;
+    } else if (mediumCount > 0) {
+      priorityLabel = 'Media';
+      priorityDotColor = palette.amberText;
+    } else {
+      priorityLabel = 'Baja';
+      priorityDotColor = palette.greenText;
+    }
+    final priorityBreakdownParts = <String>[
+      if (highCount > 0) '$highCount alta',
+      if (mediumCount > 0) '$mediumCount media',
+      if (lowCount > 0) '$lowCount baja',
+    ];
+    final prioritySublabel = priorityBreakdownParts.isEmpty
+        ? 'Sin prioridad asignada'
+        : priorityBreakdownParts.join(' · ');
+
+    var filterIndex = 0;
+
+    final cardContent = StatefulBuilder(
+      builder: (context, setDetailState) {
+        final filteredItems = flatItems.where((it) {
+          if (filterIndex == 1) return it.isFilament;
+          if (filterIndex == 2) return !it.isFilament;
+          return true;
+        }).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Encabezado estilo DetalleResumen
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final titleBlock = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Detalle del pedido · ${formatOrderDate(batchDate)}',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: palette.textPrimary,
+                        fontFamily: 'Inter',
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${flatItems.length} ${flatItems.length == 1 ? "artículo solicitado" : "artículos solicitados"} · $compositionSummary',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: palette.textSecondary,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                  ],
+                );
+
+                final actionsBar = Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _DetailActionButton(
+                      key: const ValueKey('batch_action_edit'),
+                      icon: Icons.edit_outlined,
+                      label: 'Editar',
+                      palette: palette,
+                      onPressed: onEditBatch,
+                    ),
+                    _DetailActionButton(
+                      key: const ValueKey('batch_action_delete'),
+                      icon: Icons.delete_outline_rounded,
+                      label: 'Eliminar',
+                      palette: palette,
+                      isDanger: true,
+                      onPressed: onDeleteBatch,
+                    ),
+                    _DetailActionButton(
+                      key: const ValueKey('batch_action_export_word'),
+                      icon: Icons.description_outlined,
+                      label: 'Exportar Word',
+                      palette: palette,
+                      isPrimary: true,
+                      onPressed: () => onExportBatchWord(batchId),
+                    ),
+                  ],
+                );
+
+                if (constraints.maxWidth < 600) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      titleBlock,
+                      if (flatItems.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        actionsBar,
+                      ],
+                    ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: titleBlock),
+                    if (flatItems.isNotEmpty) ...[
+                      const SizedBox(width: 16),
+                      actionsBar,
+                    ],
+                  ],
+                );
+              },
+            ),
+
+            if (flatItems.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 36),
+                child: Center(
+                  child: Text(
+                    'Este lote no contiene ítems.',
+                    style: TextStyle(
+                      color: palette.textSecondary,
+                      fontSize: 13,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                ),
+              )
+            else ...[
+              const SizedBox(height: 22),
+
+              // Tira de KPIs estilo KpiBloque
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final invKpi = _OrdersKpiBlock(
+                    label: 'INVERSIÓN',
+                    value: totalFormatted,
+                    unit: 'MXN',
+                    sublabel:
+                        '${flatItems.length} ${flatItems.length == 1 ? "artículo" : "artículos"} en este pedido',
+                    palette: palette,
+                  );
+                  final volKpi = _OrdersKpiBlock(
+                    label: filamentCount > 0 ? 'VOLUMEN' : 'COMPOSICIÓN',
+                    value: volumeValue,
+                    unit: volumeUnit,
+                    sublabel: volumeSublabel,
+                    palette: palette,
+                  );
+                  final prioKpi = _OrdersKpiBlock(
+                    label: 'PRIORIDAD',
+                    value: priorityLabel,
+                    unit: '',
+                    sublabel: prioritySublabel,
+                    accentDotColor: priorityDotColor,
+                    palette: palette,
+                  );
+
+                  if (constraints.maxWidth < 520) {
+                    return Wrap(
+                      spacing: 24,
+                      runSpacing: 16,
+                      children: [invKpi, volKpi, prioKpi],
+                    );
+                  }
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: invKpi),
+                      const SizedBox(width: 18),
+                      Expanded(child: volKpi),
+                      const SizedBox(width: 18),
+                      Expanded(child: prioKpi),
+                    ],
+                  );
+                },
+              ),
+
+              const SizedBox(height: 22),
+              Divider(height: 1, thickness: 1, color: palette.border),
+              const SizedBox(height: 18),
+
+              // Subtítulo + selector segmentado si hay mezcla
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'ARTÍCULOS DEL PEDIDO',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: palette.textSecondary,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                  if (filamentCount > 0 && consumableCount > 0)
+                    _OrdersSegmentBar(
+                      labels: const ['Todos', 'Filamento', 'Consumibles'],
+                      selectedIndex: filterIndex,
+                      palette: palette,
+                      onChanged: (idx) =>
+                          setDetailState(() => filterIndex = idx),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              for (var i = 0; i < filteredItems.length; i++) ...[
+                _ItemRow(
+                  item: filteredItems[i],
+                  siteName: siteName,
+                  filamentColor: filamentColor,
+                  consumableIcon: consumableIcon,
+                  onViewItem: () {
+                    final it = filteredItems[i];
+                    if (it.isFilament) {
+                      onShowOrderDetails(it.order);
+                    } else {
+                      onShowOrderDetails(
+                        it.order,
+                        pageLink: it.consumable?.link ?? it.order.link,
+                      );
+                    }
+                  },
+                  onEditItem: () {
+                    final it = filteredItems[i];
+                    if (it.isFilament) {
+                      onEditOrder(it.order);
+                    } else {
+                      onEditConsumable(it.order, it.consumableIndex);
+                    }
+                  },
+                  onRemoveItem: () {
+                    final it = filteredItems[i];
+                    if (it.isFilament) {
+                      onRemoveOrder(it.order);
+                    } else {
+                      onRemoveConsumable(it.order, it.consumableIndex);
+                    }
+                  },
+                  onOpenLink: onOpenLink,
+                  onTapItem: () {
+                    final it = filteredItems[i];
+                    if (it.isFilament) {
+                      onShowOrderDetails(it.order);
+                    } else {
+                      onShowOrderDetails(
+                        it.order,
+                        pageLink: it.consumable?.link ?? it.order.link,
+                      );
+                    }
+                  },
+                ),
+                if (i < filteredItems.length - 1)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: palette.border.withValues(alpha: 0.75),
+                    ),
+                  ),
+              ],
+            ],
+          ],
+        );
+      },
+    );
+
+    if (embeddedInSheet) {
+      return cardContent;
+    }
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E222B) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0xFFE3E6EC),
-          width: 1,
-        ),
+        color: palette.cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: palette.border, width: 1),
+        boxShadow: palette.cardShadow,
       ),
-      padding: const EdgeInsets.all(22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Título del lote
-          Text(
-            'Detalle del pedido · ${formatOrderDate(batchDate)}',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontSize: 16,
-              letterSpacing: -0.2,
-            ),
-          ),
-          const SizedBox(height: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      child: cardContent,
+    );
+  }
+}
 
-          if (flatItems.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 30),
-              child: Center(
-                child: Text(
-                  'Este lote no contiene ítems.',
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontSize: 13,
-                  ),
+class _DetailActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final _OrdersPalette palette;
+  final bool isPrimary;
+  final bool isDanger;
+  final VoidCallback onPressed;
+
+  const _DetailActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.palette,
+    this.isPrimary = false,
+    this.isDanger = false,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bgColor = isPrimary ? palette.accent : palette.cardBg;
+    final fgColor = isPrimary
+        ? Colors.white
+        : (isDanger ? palette.redText : palette.textPrimary);
+
+    return Material(
+      color: bgColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: isPrimary
+            ? BorderSide.none
+            : BorderSide(color: palette.border, width: 1),
+      ),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: fgColor),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: fgColor,
+                  fontFamily: 'Inter',
                 ),
               ),
-            )
-          else ...[
-            // Lista de ítems
-            for (var i = 0; i < flatItems.length; i++) ...[
-              _ItemRow(
-                item: flatItems[i],
-                siteName: siteName,
-                filamentColor: filamentColor,
-                consumableIcon: consumableIcon,
-                onViewItem: () {
-                  final it = flatItems[i];
-                  if (it.isFilament) {
-                    onShowOrderDetails(it.order);
-                  } else {
-                    onShowOrderDetails(
-                      it.order,
-                      pageLink: it.consumable?.link ?? it.order.link,
-                    );
-                  }
-                },
-                onEditItem: () {
-                  final it = flatItems[i];
-                  if (it.isFilament) {
-                    onEditOrder(it.order);
-                  } else {
-                    onEditConsumable(it.order, it.consumableIndex);
-                  }
-                },
-                onRemoveItem: () {
-                  final it = flatItems[i];
-                  if (it.isFilament) {
-                    onRemoveOrder(it.order);
-                  } else {
-                    onRemoveConsumable(it.order, it.consumableIndex);
-                  }
-                },
-                onOpenLink: onOpenLink,
-                onTapItem: () {
-                  final it = flatItems[i];
-                  if (it.isFilament) {
-                    onShowOrderDetails(it.order);
-                  } else {
-                    onShowOrderDetails(
-                      it.order,
-                      pageLink: it.consumable?.link ?? it.order.link,
-                    );
-                  }
-                },
-              ),
-              if (i < flatItems.length - 1)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : const Color(0xFFEFEFEF),
-                  ),
-                )
-              else
-                const SizedBox(height: 16),
             ],
-
-            // Separador sutil o punteado antes del total
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : const Color(0xFFE3E6EC),
-            ),
-            const SizedBox(height: 18),
-
-            // Fila de Total
-            Row(
-              children: [
-                Text(
-                  'Total',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                    color: isDark ? Colors.white70 : const Color(0xFF475467),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  totalFormatted,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 22,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // Botones de acción inferiores
-            Wrap(
-              spacing: 12,
-              runSpacing: 10,
-              alignment: WrapAlignment.start,
-              children: [
-                OutlinedButton(
-                  key: const ValueKey('batch_action_edit'),
-                  onPressed: onEditBatch,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF2563EB),
-                    side:
-                        const BorderSide(color: Color(0xFF2563EB), width: 1.2),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: Text(
-                    'Editar',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: const Color(0xFF2563EB),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                OutlinedButton(
-                  key: const ValueKey('batch_action_delete'),
-                  onPressed: onDeleteBatch,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF2563EB),
-                    side:
-                        const BorderSide(color: Color(0xFF2563EB), width: 1.2),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: Text(
-                    'Eliminar',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: const Color(0xFF2563EB),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                FilledButton(
-                  key: const ValueKey('batch_action_export_word'),
-                  onPressed: () => onExportBatchWord(batchId),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 10),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: Text(
-                    'Exportar Word',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -6153,10 +6633,11 @@ class _ItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = _OrdersPalette(isDark);
 
     final String name;
+    final String colorLabel;
     final String link;
     final String urgency;
     final String reason;
@@ -6166,6 +6647,7 @@ class _ItemRow extends StatelessWidget {
 
     if (item.isFilament) {
       name = item.order.material.trim();
+      colorLabel = item.order.color.trim();
       link = item.order.link;
       urgency = item.order.urgency;
       reason = item.order.urgencyDetails.trim().isNotEmpty
@@ -6189,6 +6671,7 @@ class _ItemRow extends StatelessWidget {
     } else {
       final req = item.consumable!;
       name = req.name.startsWith('Insumo') ? req.name : 'Insumo ${req.name}';
+      colorLabel = '';
       link = req.link ?? item.order.link;
       urgency = req.urgency;
       reason = req.urgencyDetails.trim().isNotEmpty
@@ -6200,9 +6683,7 @@ class _ItemRow extends StatelessWidget {
     }
 
     final domain = siteName(link).trim();
-    final costFormatted = item.cost.truncateToDouble() == item.cost
-        ? '\$${item.cost.toStringAsFixed(0)}'
-        : '\$${item.cost.toStringAsFixed(2)}';
+    final costFormatted = _formatOrderMoney(item.cost);
 
     final itemKey = item.isFilament
         ? ValueKey('order_item_${item.order.id}')
@@ -6212,10 +6693,9 @@ class _ItemRow extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 500;
-        final actionButtons = Wrap(
-          spacing: 2,
-          runSpacing: 2,
+        final compact = constraints.maxWidth < 560;
+        final actionButtons = Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
               key: item.isFilament
@@ -6224,7 +6704,11 @@ class _ItemRow extends StatelessWidget {
                       'view_order_${item.order.id}_consumable_${item.consumableIndex}',
                     ),
               tooltip: 'Ver detalles',
-              icon: const Icon(Icons.visibility_outlined, size: 18),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              padding: const EdgeInsets.all(6),
+              icon: Icon(Icons.visibility_outlined,
+                  size: 17, color: palette.textSecondary),
               onPressed: onViewItem,
             ),
             IconButton(
@@ -6234,7 +6718,11 @@ class _ItemRow extends StatelessWidget {
                       'edit_order_consumable_${item.order.id}_${item.consumableIndex}',
                     ),
               tooltip: 'Editar',
-              icon: const Icon(Icons.edit_outlined, size: 18),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              padding: const EdgeInsets.all(6),
+              icon: Icon(Icons.edit_outlined,
+                  size: 17, color: palette.textSecondary),
               onPressed: onEditItem,
             ),
             IconButton(
@@ -6246,187 +6734,247 @@ class _ItemRow extends StatelessWidget {
                           'remove_order_consumable_${item.order.id}_${item.consumableIndex}',
                         ),
               tooltip: 'Eliminar',
-              icon: const Icon(Icons.delete_outline, size: 18),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              padding: const EdgeInsets.all(6),
+              icon: Icon(Icons.delete_outline_rounded,
+                  size: 17, color: palette.textSecondary),
               onPressed: onRemoveItem,
             ),
           ],
         );
 
-        final content = Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Icono o círculo a la izquierda
-            if (item.isFilament)
-              Container(
-                width: 22,
-                height: 22,
-                margin: const EdgeInsets.only(right: 14),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: filamentColor(item.order.color),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.20)
-                        : const Color(0xFFCBD5E1),
-                    width: 1,
-                  ),
-                ),
-              )
-            else
-              Container(
-                width: 22,
-                height: 22,
-                margin: const EdgeInsets.only(right: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB)
-                      .withValues(alpha: isDark ? 0.20 : 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(
-                  consumableIcon(item.consumable?.name ?? ''),
-                  size: 14,
-                  color: const Color(0xFF2563EB),
-                ),
-              ),
-
-            // Nombre y detalles secundarios (dominio clicable · motivo de urgencia)
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    name.isEmpty ? '—' : name,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 2,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (link.isNotEmpty)
-                        InkWell(
-                          onTap: () => onOpenLink(link),
-                          child: Text(
-                            domain.isEmpty ? 'proveedor' : domain,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF667085),
-                              decoration: TextDecoration.underline,
-                              decorationColor: Color(0xFF667085),
-                            ),
-                          ),
-                        )
-                      else
-                        Text(
-                          domain.isEmpty ? 'Sin enlace' : domain,
-                          style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF667085)),
-                        ),
-                      if (reason.isNotEmpty)
-                        Text(
-                          reason,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF667085)),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Urgencia chip con punto de color + texto siempre visible
-            _UrgenciaChip(urgency: urgency),
-            const SizedBox(width: 16),
-
-            // Cantidad / Peso con barra de peso restante si es filamento
-            SizedBox(
-              width: 70,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    qtyOrWeight,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (item.isFilament &&
-                      spoolGrams != null &&
-                      remainingGrams != null) ...[
-                    const SizedBox(height: 3),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: SizedBox(
-                        width: 50,
-                        height: 3.5,
-                        child: LinearProgressIndicator(
-                          value: spoolGrams <= 0
-                              ? 0.0
-                              : (remainingGrams / spoolGrams).clamp(0.0, 1.0),
-                          backgroundColor: isDark
-                              ? Colors.white.withValues(alpha: 0.10)
-                              : const Color(0xFFE2E8F0),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF2563EB)),
-                        ),
+        final leadingBadge = Container(
+          width: 30,
+          height: 30,
+          margin: const EdgeInsets.only(right: 14),
+          decoration: BoxDecoration(
+            color: item.isFilament ? palette.track : palette.accentLight,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Center(
+            child: item.isFilament
+                ? Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: filamentColor(item.order.color),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.25)
+                            : const Color(0xFFCBD5E1),
+                        width: 1,
                       ),
                     ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 18),
+                  )
+                : Icon(
+                    consumableIcon(item.consumable?.name ?? ''),
+                    size: 16,
+                    color: palette.accent,
+                  ),
+          ),
+        );
 
-            // Precio en negrita
-            SizedBox(
-              width: 80,
-              child: Text(
-                costFormatted,
-                textAlign: TextAlign.right,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
+        final titleAndMeta = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  name.isEmpty ? '—' : name,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textPrimary,
+                    fontFamily: 'Inter',
+                  ),
                 ),
-              ),
+                if (colorLabel.isNotEmpty)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: palette.track,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      colorLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: palette.textSecondary,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (link.isNotEmpty)
+                  InkWell(
+                    onTap: () => onOpenLink(link),
+                    borderRadius: BorderRadius.circular(4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            domain.isEmpty ? 'proveedor' : domain,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: palette.accent,
+                              fontFamily: 'Inter',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        Icon(
+                          Icons.open_in_new_rounded,
+                          size: 11,
+                          color: palette.accent,
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Text(
+                    domain.isEmpty ? 'Sin enlace' : domain,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: palette.textSecondary,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                if (reason.isNotEmpty) ...[
+                  Text(
+                    '·',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    reason,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: palette.textSecondary,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
+        );
+
+        final qtyWidget = Column(
+          crossAxisAlignment:
+              compact ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              qtyOrWeight,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: palette.textPrimary,
+                fontFamily: 'Inter',
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            if (item.isFilament &&
+                spoolGrams != null &&
+                remainingGrams != null) ...[
+              const SizedBox(height: 5),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: SizedBox(
+                  width: 56,
+                  height: 4,
+                  child: LinearProgressIndicator(
+                    value: spoolGrams <= 0
+                        ? 0.0
+                        : (remainingGrams / spoolGrams).clamp(0.0, 1.0),
+                    backgroundColor: palette.track,
+                    valueColor: AlwaysStoppedAnimation<Color>(palette.accent),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+
+        final priceWidget = Text(
+          costFormatted,
+          textAlign: TextAlign.right,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: palette.textPrimary,
+            fontFamily: 'Inter',
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         );
 
         return InkWell(
           key: itemKey,
           onTap: onTapItem,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: compact
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      content,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          leadingBadge,
+                          Expanded(child: titleAndMeta),
+                          const SizedBox(width: 10),
+                          priceWidget,
+                        ],
+                      ),
                       const SizedBox(height: 8),
-                      actionButtons,
+                      Row(
+                        children: [
+                          const SizedBox(width: 44),
+                          _UrgenciaChip(urgency: urgency),
+                          const SizedBox(width: 12),
+                          qtyWidget,
+                          const Spacer(),
+                          actionButtons,
+                        ],
+                      ),
                     ],
                   )
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: 60,
-                          child: content,
-                        ),
-                      ),
+                      leadingBadge,
+                      Expanded(child: titleAndMeta),
                       const SizedBox(width: 12),
+                      _UrgenciaChip(urgency: urgency),
+                      const SizedBox(width: 16),
+                      SizedBox(width: 72, child: qtyWidget),
+                      const SizedBox(width: 16),
+                      SizedBox(width: 78, child: priceWidget),
+                      const SizedBox(width: 10),
                       actionButtons,
                     ],
                   ),
@@ -6444,51 +6992,53 @@ class _UrgenciaChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette =
+        _OrdersPalette(Theme.of(context).brightness == Brightness.dark);
+
     final String label;
-    final Color dotColor;
+    final Color fgColor;
     final Color bgColor;
 
     final lower = urgency.trim().toLowerCase();
     if (lower.contains('rojo') || lower.contains('alta')) {
       label = 'Alta';
-      dotColor = const Color(0xFFEF4444); // Red
-      bgColor = const Color(0xFFFEE2E2);
+      fgColor = palette.redText;
+      bgColor = palette.redBg;
     } else if (lower.contains('amarillo') || lower.contains('media')) {
       label = 'Media';
-      dotColor = const Color(0xFFF59E0B); // Amber
-      bgColor = const Color(0xFFFEF3C7);
+      fgColor = palette.amberText;
+      bgColor = palette.amberBg;
     } else {
       label = 'Baja';
-      dotColor = const Color(0xFF10B981); // Emerald
-      bgColor = const Color(0xFFD1FAE5);
+      fgColor = palette.greenText;
+      bgColor = palette.greenBg;
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
       decoration: BoxDecoration(
-        color: isDark ? dotColor.withValues(alpha: 0.16) : bgColor,
-        borderRadius: BorderRadius.circular(12),
+        color: bgColor,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 7,
-            height: 7,
+            width: 6,
+            height: 6,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: dotColor,
+              color: fgColor,
             ),
           ),
           const SizedBox(width: 5),
           Text(
             label,
             style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : dotColor.withValues(alpha: 0.95),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: fgColor,
+              fontFamily: 'Inter',
             ),
           ),
         ],

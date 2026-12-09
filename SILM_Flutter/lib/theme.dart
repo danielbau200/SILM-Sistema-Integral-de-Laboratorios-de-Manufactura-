@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 
@@ -468,12 +469,35 @@ enum WindowResizeEdge {
 
 class SilmWindowControls {
   static const MethodChannel _channel = MethodChannel('silm/window');
+  static final ValueNotifier<bool> isMaximizedNotifier =
+      ValueNotifier<bool>(false);
+  static bool _channelInitialized = false;
 
   static bool get isCustomFrameSupported =>
       !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
 
   static bool get isCustomResizeSupported =>
       !kIsWeb && (Platform.isLinux || Platform.isWindows);
+
+  static void ensureInitialized() {
+    if (!isCustomFrameSupported || _channelInitialized) return;
+    _channelInitialized = true;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'windowStateChanged' && call.arguments is bool) {
+        isMaximizedNotifier.value = call.arguments as bool;
+      }
+    });
+    _syncMaximizedState();
+  }
+
+  static Future<void> _syncMaximizedState() async {
+    try {
+      final maximized = await _channel.invokeMethod<bool>('isMaximized');
+      if (maximized != null) {
+        isMaximizedNotifier.value = maximized;
+      }
+    } catch (_) {}
+  }
 
   static Future<void> minimize() async {
     if (!isCustomFrameSupported) return;
@@ -484,8 +508,12 @@ class SilmWindowControls {
 
   static Future<void> toggleMaximize() async {
     if (!isCustomFrameSupported) return;
+    ensureInitialized();
     try {
       await _channel.invokeMethod('maximize');
+      if (!Platform.isLinux) {
+        await _syncMaximizedState();
+      }
     } catch (_) {}
   }
 
@@ -516,15 +544,21 @@ class WindowResizeOverlay extends StatelessWidget {
   const WindowResizeOverlay({super.key, required this.child});
 
   static const double _edgeThickness = 6.0;
+  static const double _topEdgeThickness = 5.0;
   static const double _cornerSize = 12.0;
+  static const double _topRightCornerSize = 6.0;
 
   Widget _buildHandle(WindowResizeEdge edge, MouseCursor cursor) {
     return MouseRegion(
       cursor: cursor,
-      opaque: false,
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onPanStart: (_) => SilmWindowControls.startResize(edge),
+      opaque: true,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) {
+          if ((event.buttons & kPrimaryMouseButton) != 0) {
+            SilmWindowControls.startResize(edge);
+          }
+        },
         child: const SizedBox.expand(),
       ),
     );
@@ -533,92 +567,100 @@ class WindowResizeOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!SilmWindowControls.isCustomResizeSupported) return child;
-    return Stack(
-      children: [
-        child,
-        // Bordes laterales y superior/inferior
-        Positioned(
-          top: 0,
-          left: _cornerSize,
-          right: _cornerSize,
-          height: _edgeThickness,
-          child: _buildHandle(
-            WindowResizeEdge.top,
-            SystemMouseCursors.resizeUpDown,
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          left: _cornerSize,
-          right: _cornerSize,
-          height: _edgeThickness,
-          child: _buildHandle(
-            WindowResizeEdge.bottom,
-            SystemMouseCursors.resizeUpDown,
-          ),
-        ),
-        Positioned(
-          left: 0,
-          top: _cornerSize,
-          bottom: _cornerSize,
-          width: _edgeThickness,
-          child: _buildHandle(
-            WindowResizeEdge.left,
-            SystemMouseCursors.resizeLeftRight,
-          ),
-        ),
-        Positioned(
-          right: 0,
-          top: _cornerSize,
-          bottom: _cornerSize,
-          width: _edgeThickness,
-          child: _buildHandle(
-            WindowResizeEdge.right,
-            SystemMouseCursors.resizeLeftRight,
-          ),
-        ),
-        // Esquinas
-        Positioned(
-          top: 0,
-          left: 0,
-          width: _cornerSize,
-          height: _cornerSize,
-          child: _buildHandle(
-            WindowResizeEdge.topLeft,
-            SystemMouseCursors.resizeUpLeftDownRight,
-          ),
-        ),
-        Positioned(
-          top: 0,
-          right: 0,
-          width: _cornerSize,
-          height: _cornerSize,
-          child: _buildHandle(
-            WindowResizeEdge.topRight,
-            SystemMouseCursors.resizeUpRightDownLeft,
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          left: 0,
-          width: _cornerSize,
-          height: _cornerSize,
-          child: _buildHandle(
-            WindowResizeEdge.bottomLeft,
-            SystemMouseCursors.resizeUpRightDownLeft,
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          right: 0,
-          width: _cornerSize,
-          height: _cornerSize,
-          child: _buildHandle(
-            WindowResizeEdge.bottomRight,
-            SystemMouseCursors.resizeUpLeftDownRight,
-          ),
-        ),
-      ],
+    SilmWindowControls.ensureInitialized();
+    return ValueListenableBuilder<bool>(
+      valueListenable: SilmWindowControls.isMaximizedNotifier,
+      builder: (context, isMaximized, _) {
+        return Stack(
+          children: [
+            child,
+            if (!isMaximized) ...[
+              // Bordes laterales y superior/inferior
+              Positioned(
+                top: 0,
+                left: _cornerSize,
+                right: _topRightCornerSize,
+                height: _topEdgeThickness,
+                child: _buildHandle(
+                  WindowResizeEdge.top,
+                  SystemMouseCursors.resizeUpDown,
+                ),
+              ),
+              Positioned(
+                bottom: 0,
+                left: _cornerSize,
+                right: _cornerSize,
+                height: _edgeThickness,
+                child: _buildHandle(
+                  WindowResizeEdge.bottom,
+                  SystemMouseCursors.resizeUpDown,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                top: _cornerSize,
+                bottom: _cornerSize,
+                width: _edgeThickness,
+                child: _buildHandle(
+                  WindowResizeEdge.left,
+                  SystemMouseCursors.resizeLeftRight,
+                ),
+              ),
+              Positioned(
+                right: 0,
+                top: _topRightCornerSize,
+                bottom: _cornerSize,
+                width: _edgeThickness,
+                child: _buildHandle(
+                  WindowResizeEdge.right,
+                  SystemMouseCursors.resizeLeftRight,
+                ),
+              ),
+              // Esquinas
+              Positioned(
+                top: 0,
+                left: 0,
+                width: _cornerSize,
+                height: _cornerSize,
+                child: _buildHandle(
+                  WindowResizeEdge.topLeft,
+                  SystemMouseCursors.resizeUpLeftDownRight,
+                ),
+              ),
+              Positioned(
+                top: 0,
+                right: 0,
+                width: _topRightCornerSize,
+                height: _topRightCornerSize,
+                child: _buildHandle(
+                  WindowResizeEdge.topRight,
+                  SystemMouseCursors.resizeUpRightDownLeft,
+                ),
+              ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                width: _cornerSize,
+                height: _cornerSize,
+                child: _buildHandle(
+                  WindowResizeEdge.bottomLeft,
+                  SystemMouseCursors.resizeUpRightDownLeft,
+                ),
+              ),
+              Positioned(
+                bottom: 0,
+                right: 0,
+                width: _cornerSize,
+                height: _cornerSize,
+                child: _buildHandle(
+                  WindowResizeEdge.bottomRight,
+                  SystemMouseCursors.resizeUpLeftDownRight,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -649,6 +691,7 @@ class WindowCaptionButtons extends StatelessWidget {
     if (!SilmWindowControls.isCustomFrameSupported) {
       return const SizedBox.shrink();
     }
+    SilmWindowControls.ensureInitialized();
     final fg = iconColor ?? textSecondary;
     final subtleHover = _isDarkMode
         ? Colors.white.withValues(alpha: 0.08)
@@ -665,13 +708,20 @@ class WindowCaptionButtons extends StatelessWidget {
           onTap: SilmWindowControls.minimize,
         ),
         const SizedBox(width: 2),
-        _WindowCaptionButton(
-          tooltip: 'Maximizar / Restaurar',
-          icon: Icons.crop_square_rounded,
-          iconSize: 14,
-          color: fg,
-          hoverBg: subtleHover,
-          onTap: SilmWindowControls.toggleMaximize,
+        ValueListenableBuilder<bool>(
+          valueListenable: SilmWindowControls.isMaximizedNotifier,
+          builder: (context, isMaximized, _) {
+            return _WindowCaptionButton(
+              tooltip: isMaximized ? 'Restaurar' : 'Maximizar',
+              icon: isMaximized
+                  ? Icons.filter_none_rounded
+                  : Icons.crop_square_rounded,
+              iconSize: isMaximized ? 13 : 14,
+              color: fg,
+              hoverBg: subtleHover,
+              onTap: SilmWindowControls.toggleMaximize,
+            );
+          },
         ),
         const SizedBox(width: 2),
         _WindowCaptionButton(
@@ -722,11 +772,13 @@ class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            width: 30,
-            height: 28,
+            width: 38,
+            height: 32,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: _hover ? widget.hoverBg : Colors.transparent,
               borderRadius: BorderRadius.circular(7),
@@ -824,12 +876,12 @@ PreferredSizeWidget darkAppBar(
           const Align(
             alignment: Alignment.topCenter,
             child: Padding(
-              padding: EdgeInsets.only(top: 10),
+              padding: EdgeInsets.only(top: 6),
               child: WindowCaptionButtons(),
             ),
           ),
         ],
-        const SizedBox(width: 12),
+        const SizedBox(width: 6),
       ],
     );
 

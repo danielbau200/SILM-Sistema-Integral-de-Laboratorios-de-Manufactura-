@@ -281,6 +281,7 @@ class InventoryViewModel extends ChangeNotifier {
   }) {
     if (preferredItemId != null && preferredItemId.isNotEmpty) {
       for (final item in inventoryItems) {
+        if (item.isConsumable) continue;
         if (item.id == preferredItemId) return item;
       }
     }
@@ -291,6 +292,7 @@ class InventoryViewModel extends ChangeNotifier {
 
     final matching = <InventoryItem>[];
     for (final item in inventoryItems) {
+      if (item.isConsumable) continue;
       if (item.material.trim().toLowerCase() == matClean) {
         if (item.color.trim().toLowerCase() == targetColor.name.toLowerCase() ||
             item.colorHex.replaceAll('#', '').toUpperCase() ==

@@ -332,7 +332,7 @@ CREATE TABLE IF NOT EXISTS proyectos_solicitantes (
 -- Registro Maestro de Órdenes de Impresión
 CREATE TABLE IF NOT EXISTS ordenes_impresion (
     id SERIAL PRIMARY KEY,
-    folio_orden VARCHAR(50) NOT NULL UNIQUE,a
+    folio_orden VARCHAR(50) NOT NULL UNIQUE,
     id_proyecto INT REFERENCES proyectos_solicitantes(id) ON DELETE SET NULL,
     id_impresora INT REFERENCES impresoras(id) ON DELETE SET NULL,
     id_operador UUID REFERENCES usuarios(id) ON DELETE SET NULL,

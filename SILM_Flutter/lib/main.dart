@@ -117,17 +117,13 @@ class _SILMAppState extends State<SILMApp> {
         if ((_zoomFactor - 1.0).abs() >= 0.001) {
           final mq = MediaQuery.of(context);
           final logicalSize = mq.size / _zoomFactor;
-          content = Align(
-            alignment: Alignment.topLeft,
-            child: Transform.scale(
-              scale: _zoomFactor,
+          content = SizedBox.expand(
+            child: FittedBox(
+              fit: BoxFit.fill,
               alignment: Alignment.topLeft,
-              child: OverflowBox(
-                alignment: Alignment.topLeft,
-                minWidth: logicalSize.width,
-                maxWidth: logicalSize.width,
-                minHeight: logicalSize.height,
-                maxHeight: logicalSize.height,
+              child: SizedBox(
+                width: logicalSize.width,
+                height: logicalSize.height,
                 child: MediaQuery(
                   data: mq.copyWith(
                     size: logicalSize,

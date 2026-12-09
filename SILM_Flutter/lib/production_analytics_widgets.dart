@@ -118,102 +118,116 @@ class AnalisisHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isCompact) {
-      return WindowDragArea(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          color: AnalyticsPalette.background,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  if (leading != null) ...[
-                    leading!,
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Análisis de Producción',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: AnalyticsPalette.textPrimary,
-                            fontFamily: 'Inter',
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Laboratorio · $periodLabel · $totalOrders ${totalOrders == 1 ? 'pedido' : 'pedidos'}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AnalyticsPalette.textSecondary,
-                            fontFamily: 'Inter',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.search_rounded,
-                        color: AnalyticsPalette.textSecondary),
-                    tooltip: 'Buscar ⌘F',
-                    onPressed: onSearch,
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.ios_share_rounded,
-                        color: AnalyticsPalette.textSecondary),
-                    tooltip: 'Exportar informe',
-                    onPressed: onExport,
-                  ),
-                  if (SilmWindowControls.isCustomFrameSupported) ...[
-                    const SizedBox(width: 6),
-                    WindowCaptionButtons(
-                      iconColor: AnalyticsPalette.textSecondary,
-                    ),
-                  ],
-                ],
+      return ColoredBox(
+        color: AnalyticsPalette.background,
+        child: Stack(
+          children: [
+            if (SilmWindowControls.isCustomFrameSupported)
+              const Positioned.fill(
+                child: WindowDragArea(child: SizedBox.expand()),
               ),
-              const SizedBox(height: 10),
-              Row(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: cicloSelector),
-                  const SizedBox(width: 8),
                   Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'Comparar',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AnalyticsPalette.textSecondary,
-                          fontFamily: 'Inter',
+                      if (leading != null) ...[
+                        leading!,
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Análisis de Producción',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                                color: AnalyticsPalette.textPrimary,
+                                fontFamily: 'Inter',
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Laboratorio · $periodLabel · $totalOrders ${totalOrders == 1 ? 'pedido' : 'pedidos'}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AnalyticsPalette.textSecondary,
+                                fontFamily: 'Inter',
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Switch(
-                        value: compareWithPrevious,
-                        activeThumbColor: AnalyticsPalette.accent,
-                        onChanged: onCompareChanged,
+                      IconButton(
+                        icon: Icon(Icons.search_rounded,
+                            color: AnalyticsPalette.textSecondary),
+                        tooltip: 'Buscar ⌘F',
+                        onPressed: onSearch,
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.ios_share_rounded,
+                            color: AnalyticsPalette.textSecondary),
+                        tooltip: 'Exportar informe',
+                        onPressed: onExport,
+                      ),
+                      if (SilmWindowControls.isCustomFrameSupported) ...[
+                        const SizedBox(width: 6),
+                        WindowCaptionButtons(
+                          iconColor: AnalyticsPalette.textSecondary,
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: cicloSelector),
+                      const SizedBox(width: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Comparar',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AnalyticsPalette.textSecondary,
+                              fontFamily: 'Inter',
+                            ),
+                          ),
+                          Switch(
+                            value: compareWithPrevious,
+                            activeThumbColor: AnalyticsPalette.accent,
+                            onChanged: onCompareChanged,
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }
 
-    return WindowDragArea(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(24, 10, 12, 14),
-        color: AnalyticsPalette.background,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    return ColoredBox(
+      color: AnalyticsPalette.background,
+      child: Stack(
+        children: [
+          if (SilmWindowControls.isCustomFrameSupported)
+            const Positioned.fill(
+              child: WindowDragArea(child: SizedBox.expand()),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 6, 6, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             if (leading != null) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -364,8 +378,10 @@ class AnalisisHeader extends StatelessWidget {
                 iconColor: AnalyticsPalette.textSecondary,
               ),
             ],
-          ],
-        ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1260,9 +1276,9 @@ class DetalleResumen extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _buildInvestmentOption(2, 'Total'),
             _buildInvestmentOption(0, 'Filamento'),
             _buildInvestmentOption(1, 'Consumibles'),
-            _buildInvestmentOption(2, 'Ambos'),
           ],
         ),
       ),

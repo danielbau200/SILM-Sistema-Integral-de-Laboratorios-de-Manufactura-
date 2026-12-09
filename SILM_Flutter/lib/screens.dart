@@ -362,14 +362,19 @@ class _LoginState extends State<LoginScreen> with RestorationMixin {
                 left: 0,
                 right: 0,
                 height: 48,
-                child: WindowDragArea(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Padding(
-                      padding: EdgeInsets.only(right: 16),
-                      child: WindowCaptionButtons(),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: WindowDragArea(child: SizedBox.expand()),
                     ),
-                  ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: EdgeInsets.only(right: 8),
+                        child: WindowCaptionButtons(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -1525,26 +1530,69 @@ class _MaterialOrderScreenState extends State<MaterialOrderScreen> {
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: widget.inventoryVm,
         builder: (context, _) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final pedidoState = _pedidoKey.currentState;
+          final isExpanded = pedidoState?.isExpanded ?? false;
+          final batchCount = pedidoState?.batchCount ?? 0;
+          final itemCount = pedidoState?.totalItemCount ?? 0;
+          final subtitle = batchCount > 0
+              ? 'Laboratorio de Manufactura · $batchCount ${batchCount == 1 ? "pedido" : "pedidos"} · $itemCount ${itemCount == 1 ? "artículo" : "artículos"}'
+              : 'Gestión de solicitudes de filamento y consumibles';
+
           return Scaffold(
-            backgroundColor: bgBase,
+            backgroundColor: isDark ? bgBase : const Color(0xFFF7F8FA),
             appBar: darkAppBar(
               'PEDIDO DE MATERIAL',
               widget.onToggleMenu,
-              subtitle: 'Gestión de solicitudes de filamento y consumibles',
+              subtitle: subtitle,
               leadingWidget: const SidebarToggleIcon(),
               onHoverEnter: widget.onHoverMenu,
               hideLeading: widget.isPinned,
+              actions: [
+                if (!isExpanded)
+                  Center(
+                    child: SizedBox(
+                      height: 36,
+                      child: FilledButton.icon(
+                        key: const ValueKey('header_new_order_button'),
+                        onPressed: () {
+                          _pedidoKey.currentState?.setExpanded(true);
+                          setState(() {});
+                        },
+                        icon: const Icon(Icons.add_rounded, size: 17),
+                        label: const Text(
+                          'Nuevo pedido',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'Inter',
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: isDark
+                              ? const Color(0xFF4F75FF)
+                              : const Color(0xFF2F5BEA),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             body: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(24, 6, 24, 24),
               children: [
                 if (widget.inventoryVm.error != null) ...[
-                  const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: semanticDanger.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                           color: semanticDanger.withValues(alpha: 0.4)),
                     ),
@@ -1554,8 +1602,8 @@ class _MaterialOrderScreenState extends State<MaterialOrderScreen> {
                           const TextStyle(color: semanticDanger, fontSize: 13),
                     ),
                   ),
+                  const SizedBox(height: 16),
                 ],
-                const SizedBox(height: 16),
                 PedidoMaterialesWidget(
                   key: _pedidoKey,
                   embedded: true,
@@ -1576,7 +1624,7 @@ class _MaterialOrderScreenState extends State<MaterialOrderScreen> {
                     }
                   },
                 ),
-                const SizedBox(height: 16),
+                if (isExpanded) const SizedBox(height: 18),
                 _pedidoKey.currentState?.buildOrdersList(context) ??
                     const SizedBox.shrink(),
               ],
@@ -2401,49 +2449,53 @@ class _HistoryState extends State<PrintHistoryScreen> {
           children: [
             Tooltip(
               message: 'Vista de lista (macOS)',
-              child: InkWell(
-                onTap: () {
-                  if (_isCardView) setState(() => _isCardView = false);
-                },
+              child: Material(
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(6),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: !_isCardView ? surfaceCard : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
-                    boxShadow: !_isCardView
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(
-                                  alpha: isVoxelDarkMode ? 0.2 : 0.06),
-                              blurRadius: 3,
-                              offset: const Offset(0, 1),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.view_agenda_outlined,
-                        size: 15,
-                        color: !_isCardView ? accentPetrol : textSecondary,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Lista',
-                        style: TextStyle(
-                          color: !_isCardView ? textPrimary : textSecondary,
-                          fontSize: 12,
-                          fontWeight:
-                              !_isCardView ? FontWeight.w600 : FontWeight.w500,
-                          fontFamily: '-apple-system',
+                child: InkWell(
+                  onTap: () {
+                    if (_isCardView) setState(() => _isCardView = false);
+                  },
+                  borderRadius: BorderRadius.circular(6),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: !_isCardView ? surfaceCard : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                      boxShadow: !_isCardView
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                    alpha: isVoxelDarkMode ? 0.2 : 0.06),
+                                blurRadius: 3,
+                                offset: const Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.view_agenda_outlined,
+                          size: 15,
+                          color: !_isCardView ? accentPetrol : textSecondary,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 5),
+                        Text(
+                          'Lista',
+                          style: TextStyle(
+                            color: !_isCardView ? textPrimary : textSecondary,
+                            fontSize: 12,
+                            fontWeight:
+                                !_isCardView ? FontWeight.w600 : FontWeight.w500,
+                            fontFamily: '-apple-system',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -2451,49 +2503,53 @@ class _HistoryState extends State<PrintHistoryScreen> {
             const SizedBox(width: 2),
             Tooltip(
               message: 'Vista de tarjetas (macOS)',
-              child: InkWell(
-                onTap: () {
-                  if (!_isCardView) setState(() => _isCardView = true);
-                },
+              child: Material(
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(6),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: _isCardView ? surfaceCard : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
-                    boxShadow: _isCardView
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(
-                                  alpha: isVoxelDarkMode ? 0.2 : 0.06),
-                              blurRadius: 3,
-                              offset: const Offset(0, 1),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.grid_view_rounded,
-                        size: 15,
-                        color: _isCardView ? accentPetrol : textSecondary,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Tarjetas',
-                        style: TextStyle(
-                          color: _isCardView ? textPrimary : textSecondary,
-                          fontSize: 12,
-                          fontWeight:
-                              _isCardView ? FontWeight.w600 : FontWeight.w500,
-                          fontFamily: '-apple-system',
+                child: InkWell(
+                  onTap: () {
+                    if (!_isCardView) setState(() => _isCardView = true);
+                  },
+                  borderRadius: BorderRadius.circular(6),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: _isCardView ? surfaceCard : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                      boxShadow: _isCardView
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                    alpha: isVoxelDarkMode ? 0.2 : 0.06),
+                                blurRadius: 3,
+                                offset: const Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.grid_view_rounded,
+                          size: 15,
+                          color: _isCardView ? accentPetrol : textSecondary,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 5),
+                        Text(
+                          'Tarjetas',
+                          style: TextStyle(
+                            color: _isCardView ? textPrimary : textSecondary,
+                            fontSize: 12,
+                            fontWeight:
+                                _isCardView ? FontWeight.w600 : FontWeight.w500,
+                            fontFamily: '-apple-system',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -4553,6 +4609,7 @@ class _FormState extends State<PrintFormScreen> {
       String materialType, int? targetColorValue) {
     final candidates = inventoryVm.inventoryItems
         .where((i) =>
+            !i.isConsumable &&
             i.stockActual > 0 &&
             i.material.trim().toLowerCase() ==
                 materialType.trim().toLowerCase())
@@ -6161,101 +6218,114 @@ class _FormState extends State<PrintFormScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          if (inventoryVm.inventoryItems.isNotEmpty) ...[
-            DropdownButtonFormField<String?>(
-              key: ValueKey('spool_picker_${index}_${m.selectedSpoolId}'),
-              initialValue: m.selectedSpoolId,
-              isExpanded: true,
-              dropdownColor: surfaceCard,
-              style: TextStyle(color: textPrimary, fontSize: 12),
-              iconEnabledColor: textSecondary,
-              decoration: fieldDecoration(
-                'Carrete del inventario (opcional)',
-                hint: 'Seleccionar carrete existente...',
-                prefix: const Icon(Icons.tune_outlined,
-                    size: 15, color: accentPetrol),
-              ),
-              items: [
-                DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text('- Selección manual libre o elegir carrete -',
-                      style: TextStyle(fontSize: 12, color: textMuted)),
-                ),
-                ...inventoryVm.inventoryItems.map((item) {
-                  final statusText = item.isEnUso ? 'En uso' : 'Sellado';
-                  final locText = item.effectiveLocation;
-                  final externalText = item.isExternal ? ' • EXTERNO' : '';
-                  return DropdownMenuItem<String?>(
-                    value: item.id,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        colorSwatchCircle(parseHex(item.colorHex), size: 9),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${item.material} ${item.color} (${item.brand}) • ${item.stockActual.toInt()}g • $locText • $statusText$externalText',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ],
+          Builder(builder: (context) {
+            final filamentSpools = inventoryVm.inventoryItems
+                .where((item) => !item.isConsumable)
+                .toList();
+            final selectedSpoolValue =
+                filamentSpools.any((i) => i.id == m.selectedSpoolId)
+                    ? m.selectedSpoolId
+                    : null;
+            if (filamentSpools.isEmpty) return const SizedBox.shrink();
+            return Column(
+              children: [
+                DropdownButtonFormField<String?>(
+                  key: ValueKey('spool_picker_${index}_$selectedSpoolValue'),
+                  initialValue: selectedSpoolValue,
+                  isExpanded: true,
+                  dropdownColor: surfaceCard,
+                  style: TextStyle(color: textPrimary, fontSize: 12),
+                  iconEnabledColor: textSecondary,
+                  decoration: fieldDecoration(
+                    'Carrete del inventario (opcional)',
+                    hint: 'Seleccionar carrete existente...',
+                    prefix: const Icon(Icons.tune_outlined,
+                        size: 15, color: accentPetrol),
+                  ),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('- Selección manual libre o elegir carrete -',
+                          style: TextStyle(fontSize: 12, color: textMuted)),
                     ),
-                  );
-                }),
+                    ...filamentSpools.map((item) {
+                      final statusText = item.isEnUso ? 'En uso' : 'Sellado';
+                      final locText = item.effectiveLocation;
+                      final externalText =
+                          item.isExternal ? ' • EXTERNO' : '';
+                      return DropdownMenuItem<String?>(
+                        value: item.id,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            colorSwatchCircle(parseHex(item.colorHex), size: 9),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${item.material} ${item.color} (${item.brand}) • ${item.stockActual.toInt()}g • $locText • $statusText$externalText',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                  onChanged: (spoolId) {
+                    setState(() {
+                      m.selectedSpoolId = spoolId;
+                      if (spoolId != null) {
+                        final item = filamentSpools
+                            .where((i) => i.id == spoolId)
+                            .firstOrNull;
+                        if (item != null) {
+                          if (types.contains(item.material)) {
+                            m.type = item.material;
+                            m.customType = '';
+                          } else {
+                            m.type = 'Otro';
+                            m.customType = item.material;
+                          }
+                          m.colorName = item.color;
+                          final matchVc = voxelColorPalette
+                              .where(
+                                (vc) =>
+                                    vc.name.toLowerCase() ==
+                                        item.color.toLowerCase() ||
+                                    (vc.color.toARGB32() & 0xFFFFFF)
+                                            .toRadixString(16)
+                                            .toUpperCase() ==
+                                        item.colorHex
+                                            .replaceAll('#', '')
+                                            .toUpperCase(),
+                              )
+                              .firstOrNull;
+                          if (matchVc != null) {
+                            m.color = matchVc.value;
+                          } else {
+                            final hexVal = item.colorHex.replaceAll('#', '');
+                            m.color = int.tryParse('FF$hexVal', radix: 16) ??
+                                0xFF888888;
+                          }
+                          if (kMaterialBrands.contains(item.brand)) {
+                            m.selectedBrand = item.brand;
+                          } else {
+                            m.selectedBrand = '+ Otra marca';
+                            m.customBrand.text = item.brand;
+                          }
+                          if (kMaterialFinishes.contains(item.finish)) {
+                            m.selectedFinish = item.finish;
+                          } else {
+                            m.selectedFinish = 'Otro';
+                            m.customFinish.text = item.finish;
+                          }
+                        }
+                      }
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
               ],
-              onChanged: (spoolId) {
-                setState(() {
-                  m.selectedSpoolId = spoolId;
-                  if (spoolId != null) {
-                    final item = inventoryVm.inventoryItems
-                        .where((i) => i.id == spoolId)
-                        .firstOrNull;
-                    if (item != null) {
-                      if (types.contains(item.material)) {
-                        m.type = item.material;
-                        m.customType = '';
-                      } else {
-                        m.type = 'Otro';
-                        m.customType = item.material;
-                      }
-                      m.colorName = item.color;
-                      final matchVc = voxelColorPalette
-                          .where(
-                            (vc) =>
-                                vc.name.toLowerCase() ==
-                                    item.color.toLowerCase() ||
-                                (vc.color.toARGB32() & 0xFFFFFF)
-                                        .toRadixString(16)
-                                        .toUpperCase() ==
-                                    item.colorHex
-                                        .replaceAll('#', '')
-                                        .toUpperCase(),
-                          )
-                          .firstOrNull;
-                      if (matchVc != null) {
-                        m.color = matchVc.value;
-                      } else {
-                        final hexVal = item.colorHex.replaceAll('#', '');
-                        m.color =
-                            int.tryParse('FF$hexVal', radix: 16) ?? 0xFF888888;
-                      }
-                      if (kMaterialBrands.contains(item.brand)) {
-                        m.selectedBrand = item.brand;
-                      } else {
-                        m.selectedBrand = '+ Otra marca';
-                        m.customBrand.text = item.brand;
-                      }
-                      if (kMaterialFinishes.contains(item.finish)) {
-                        m.selectedFinish = item.finish;
-                      } else {
-                        m.selectedFinish = 'Otro';
-                        m.customFinish.text = item.finish;
-                      }
-                    }
-                  }
-                });
-              },
-            ),
-            const SizedBox(height: 12),
-          ],
+            );
+          }),
           Wrap(
             spacing: 12,
             runSpacing: 10,
@@ -7159,7 +7229,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
   String _selectedPeriod = 'ACTUAL';
   String? _selectedMonthKey;
   int _metricIndex = 0; // 0 = Gramos, 1 = Piezas, 2 = Costo estimado
-  int _investmentTypeIndex = 0; // 0 = Filamento, 1 = Consumibles
+  int _investmentTypeIndex = 2; // 2 = Total (Filamento + Consumibles), 0 = Filamento, 1 = Consumibles
   bool _compareWithPrevious = false;
   int _distributionTabIndex = 0; // 0 = Materiales, 1 = Categorías, 2 = Colores
   bool _showAllPrinters = false;
@@ -8350,29 +8420,32 @@ class _AnalyticsState extends State<AnalyticsScreen> {
           ),
 
         // Panel deslizante desde la derecha
-        Align(
-          alignment: Alignment.centerRight,
-          child: AnimatedSlide(
-            offset: isVisible ? Offset.zero : const Offset(1, 0),
-            duration: const Duration(milliseconds: 280),
-            curve: const Cubic(0.32, 0.72, 0, 1),
-            child: Container(
-              width: 360,
-              height: double.infinity,
-              decoration: BoxDecoration(
-                color: surfaceWindow,
-                border: Border(left: BorderSide(color: dividerColor, width: 1)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 30,
-                    offset: const Offset(-8, 0),
-                  ),
-                ],
+        IgnorePointer(
+          ignoring: !isVisible,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: AnimatedSlide(
+              offset: isVisible ? Offset.zero : const Offset(1, 0),
+              duration: const Duration(milliseconds: 280),
+              curve: const Cubic(0.32, 0.72, 0, 1),
+              child: Container(
+                width: 360,
+                height: double.infinity,
+                decoration: BoxDecoration(
+                  color: surfaceWindow,
+                  border: Border(left: BorderSide(color: dividerColor, width: 1)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 30,
+                      offset: const Offset(-8, 0),
+                    ),
+                  ],
+                ),
+                child: piece == null
+                    ? const SizedBox.shrink()
+                    : _buildInspectorContent(piece, allRecords, avgCostPerGram),
               ),
-              child: piece == null
-                  ? const SizedBox.shrink()
-                  : _buildInspectorContent(piece, allRecords, avgCostPerGram),
             ),
           ),
         ),
@@ -12026,28 +12099,35 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                                 ),
                               ),
                             ),
-                            Material(
-                              color: Colors.transparent,
-                              child: PopupMenuButton<String>(
-                                key: ValueKey('inventory_item_menu_${item.id}'),
-                                tooltip: item.isConsumable
-                                    ? 'Opciones de consumible'
-                                    : 'Opciones de carrete',
-                                icon: Container(
-                                  width: 24,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: _isHovered
-                                        ? widget.surfaceElevated
-                                        : Colors.transparent,
+                            SizedBox(
+                              width: 32,
+                              height: 32,
+                              child: Material(
+                                color: Colors.transparent,
+                                child: PopupMenuButton<String>(
+                                  key: ValueKey('inventory_item_menu_${item.id}'),
+                                  tooltip: item.isConsumable
+                                      ? 'Opciones de consumible'
+                                      : 'Opciones de carrete',
+                                  icon: Container(
+                                    width: 32,
+                                    height: 32,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: _isHovered
+                                          ? widget.surfaceElevated
+                                          : Colors.transparent,
+                                    ),
+                                    child: Icon(Icons.more_horiz_rounded,
+                                        size: 16, color: widget.textSecondary),
                                   ),
-                                  child: Icon(Icons.more_horiz_rounded,
-                                      size: 16, color: widget.textSecondary),
-                                ),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                color: widget.surfaceElevated,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 32,
+                                    minHeight: 32,
+                                  ),
+                                  color: widget.surfaceElevated,
                                 onSelected: widget.onAction,
                                 itemBuilder: (_) => [
                                   if (!item.isConsumable)
@@ -12149,6 +12229,7 @@ class _InventoryGridCardWidgetState extends State<_InventoryGridCardWidget> {
                                   ),
                                 ],
                               ),
+                            ),
                             ),
                           ],
                         ),
@@ -12717,14 +12798,20 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
               // 7. ACCIONES
               SizedBox(
                 width: 40,
-                child: PopupMenuButton<String>(
-                  key: ValueKey('inventory_item_menu_${item.id}'),
-                  tooltip: 'Opciones',
-                  icon: Icon(Icons.more_horiz_rounded,
-                      size: 18, color: widget.textSecondary),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  color: widget.surfaceElevated,
+                height: 32,
+                child: Material(
+                  color: Colors.transparent,
+                  child: PopupMenuButton<String>(
+                    key: ValueKey('inventory_item_menu_${item.id}'),
+                    tooltip: 'Opciones',
+                    icon: Icon(Icons.more_horiz_rounded,
+                        size: 18, color: widget.textSecondary),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 32,
+                    ),
+                    color: widget.surfaceElevated,
                   onSelected: widget.onAction,
                   itemBuilder: (_) => [
                     if (!item.isConsumable)
@@ -12821,6 +12908,7 @@ class _InventoryTableRowWidgetState extends State<_InventoryTableRowWidget> {
                     ),
                   ],
                 ),
+              ),
               ),
             ],
           ),
@@ -13719,34 +13807,38 @@ class _InventoryState extends State<InventoryScreen> {
     return Tooltip(
       message: tooltip,
       waitDuration: const Duration(milliseconds: 180),
-      child: InkWell(
-        key: key,
-        onTap: onTap,
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(7),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          width: 32,
-          height: 32,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isSelected ? surfaceCard : Colors.transparent,
-            borderRadius: BorderRadius.circular(7),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isVoxelDarkMode ? 0.30 : 0.06,
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(7),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected ? surfaceCard : Colors.transparent,
+              borderRadius: BorderRadius.circular(7),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: isVoxelDarkMode ? 0.30 : 0.06,
+                        ),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
                       ),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Icon(
-            icon,
-            size: 16,
-            color: isSelected ? effectiveActive : textSecondary,
+                    ]
+                  : null,
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: isSelected ? effectiveActive : textSecondary,
+            ),
           ),
         ),
       ),

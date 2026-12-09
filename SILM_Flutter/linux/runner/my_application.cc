@@ -11,6 +11,7 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlMethodChannel* window_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -40,9 +41,17 @@ static void window_method_call_cb(FlMethodChannel* channel,
     GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
     GdkSeat* seat = gdk_display_get_default_seat(display);
     GdkDevice* pointer = gdk_seat_get_pointer(seat);
-    gint root_x = 0, root_y = 0;
-    gdk_device_get_position(pointer, nullptr, &root_x, &root_y);
-    gtk_window_begin_move_drag(window, 1, root_x, root_y, GDK_CURRENT_TIME);
+    GdkWindow* gdk_win = gtk_widget_get_window(GTK_WIDGET(window));
+    GdkModifierType mask = static_cast<GdkModifierType>(0);
+    if (gdk_win != nullptr) {
+      gdk_window_get_device_position(gdk_win, pointer, nullptr, nullptr, &mask);
+    }
+    if ((mask & GDK_BUTTON1_MASK) != 0) {
+      gint root_x = 0, root_y = 0;
+      gdk_device_get_position(pointer, nullptr, &root_x, &root_y);
+      gtk_window_begin_move_drag(window, 1, root_x, root_y,
+                                 gtk_get_current_event_time());
+    }
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (strcmp(method, "startResize") == 0) {
     FlValue* args = fl_method_call_get_args(method_call);
@@ -69,10 +78,17 @@ static void window_method_call_cb(FlMethodChannel* channel,
     GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
     GdkSeat* seat = gdk_display_get_default_seat(display);
     GdkDevice* pointer = gdk_seat_get_pointer(seat);
-    gint root_x = 0, root_y = 0;
-    gdk_device_get_position(pointer, nullptr, &root_x, &root_y);
-    gtk_window_begin_resize_drag(window, edge, 1, root_x, root_y,
-                                 GDK_CURRENT_TIME);
+    GdkWindow* gdk_win = gtk_widget_get_window(GTK_WIDGET(window));
+    GdkModifierType mask = static_cast<GdkModifierType>(0);
+    if (gdk_win != nullptr) {
+      gdk_window_get_device_position(gdk_win, pointer, nullptr, nullptr, &mask);
+    }
+    if (!gtk_window_is_maximized(window) && (mask & GDK_BUTTON1_MASK) != 0) {
+      gint root_x = 0, root_y = 0;
+      gdk_device_get_position(pointer, nullptr, &root_x, &root_y);
+      gtk_window_begin_resize_drag(window, edge, 1, root_x, root_y,
+                                   gtk_get_current_event_time());
+    }
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (strcmp(method, "isMaximized") == 0) {
     g_autoptr(FlValue) result =
@@ -83,6 +99,23 @@ static void window_method_call_cb(FlMethodChannel* channel,
   }
 
   fl_method_call_respond(method_call, response, nullptr);
+}
+
+static gboolean window_state_event_cb(GtkWidget* widget,
+                                      GdkEventWindowState* event,
+                                      gpointer user_data) {
+  (void)widget;
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->window_channel != nullptr &&
+      (event->changed_mask & GDK_WINDOW_STATE_MAXIMIZED) != 0) {
+    gboolean is_maximized =
+        (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+    g_autoptr(FlValue) arg = fl_value_new_bool(is_maximized);
+    fl_method_channel_invoke_method(self->window_channel,
+                                    "windowStateChanged", arg, nullptr,
+                                    nullptr, nullptr);
+  }
+  return FALSE;
 }
 
 // Called when first Flutter frame received.
@@ -98,7 +131,33 @@ static void my_application_activate(GApplication* application) {
 
   gtk_window_set_title(window, "SILM");
   gtk_window_set_decorated(window, FALSE);
-  gtk_window_set_default_size(window, 1280, 720);
+  gtk_window_set_resizable(window, TRUE);
+
+  gint default_width = 1280;
+  gint default_height = 720;
+  GdkDisplay* display = gdk_display_get_default();
+  if (display != nullptr) {
+    GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+    if (monitor == nullptr) {
+      monitor = gdk_display_get_monitor(display, 0);
+    }
+    if (monitor != nullptr) {
+      GdkRectangle workarea;
+      gdk_monitor_get_workarea(monitor, &workarea);
+      if (workarea.width > 0 && workarea.height > 0) {
+        gint max_w = workarea.width - 80;
+        gint max_h = workarea.height - 48;
+        if (max_w >= 800 && default_width > max_w) {
+          default_width = max_w;
+        }
+        if (max_h >= 540 && default_height > max_h) {
+          default_height = max_h;
+        }
+      }
+    }
+  }
+  gtk_window_set_default_size(window, default_width, default_height);
+  gtk_window_set_position(window, GTK_WIN_POS_CENTER);
 
   // Ícono de ventana en Linux (solo hexágono transparente sin fondo)
   g_autofree gchar* exe_path = g_file_read_link("/proc/self/exe", nullptr);
@@ -133,12 +192,15 @@ static void my_application_activate(GApplication* application) {
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
-  g_autoptr(FlMethodChannel) window_channel = fl_method_channel_new(
+  g_clear_object(&self->window_channel);
+  self->window_channel = fl_method_channel_new(
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       "silm/window",
       FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(
-      window_channel, window_method_call_cb, window, nullptr);
+      self->window_channel, window_method_call_cb, window, nullptr);
+  g_signal_connect(window, "window-state-event",
+                   G_CALLBACK(window_state_event_cb), self);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -185,6 +247,7 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  g_clear_object(&self->window_channel);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }

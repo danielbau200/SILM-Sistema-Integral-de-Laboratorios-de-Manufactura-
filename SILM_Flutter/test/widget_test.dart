@@ -657,7 +657,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('MATERIALES POR PEDIR'), findsNothing);
-    expect(find.text('Lista de pedido'), findsOneWidget);
+    expect(find.text('Lista de pedido'), findsNothing);
     expect(find.text('Aún no hay pedidos'), findsOneWidget);
     expect(find.text('PLA'), findsNothing);
     expect(find.text('PETG'), findsNothing);
@@ -1659,27 +1659,37 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Suma de pedidos del periodo'), findsOneWidget);
-    expect(find.text('\$300.00'), findsOneWidget);
-    await tester.tap(
-      find.byKey(const ValueKey('analytics_investment_type_1')),
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.text('\$400.00'), findsOneWidget);
+
+    final totalButton = find.byKey(const ValueKey('analytics_investment_type_2'));
+    final filamentButton =
+        find.byKey(const ValueKey('analytics_investment_type_0'));
+    final consumablesButton =
+        find.byKey(const ValueKey('analytics_investment_type_1'));
+    expect(
+      tester.getTopLeft(totalButton).dx,
+      lessThan(tester.getTopLeft(filamentButton).dx),
     );
+    expect(
+      tester.getTopLeft(filamentButton).dx,
+      lessThan(tester.getTopLeft(consumablesButton).dx),
+    );
+
+    await tester.tap(filamentButton);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.text('\$300.00'), findsOneWidget);
 
+    await tester.tap(consumablesButton);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(find.text('\$100.00'), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(const ValueKey('analytics_investment_type_2')),
-    );
+    await tester.tap(totalButton);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('\$400.00'), findsOneWidget);
-
-    await tester.tap(
-      find.byKey(const ValueKey('analytics_investment_type_0')),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('\$300.00'), findsOneWidget);
   });
 
   testWidgets(
