@@ -95,10 +95,7 @@ class AnalisisHeader extends StatelessWidget {
   final String periodLabel;
   final int totalOrders;
   final Widget cicloSelector;
-  final bool compareWithPrevious;
-  final ValueChanged<bool> onCompareChanged;
   final VoidCallback onSearch;
-  final VoidCallback onExport;
   final bool isCompact;
   final Widget? leading;
 
@@ -107,10 +104,7 @@ class AnalisisHeader extends StatelessWidget {
     required this.periodLabel,
     required this.totalOrders,
     required this.cicloSelector,
-    required this.compareWithPrevious,
-    required this.onCompareChanged,
     required this.onSearch,
-    required this.onExport,
     this.isCompact = false,
     this.leading,
   });
@@ -168,12 +162,6 @@ class AnalisisHeader extends StatelessWidget {
                         tooltip: 'Buscar ⌘F',
                         onPressed: onSearch,
                       ),
-                      IconButton(
-                        icon: Icon(Icons.ios_share_rounded,
-                            color: AnalyticsPalette.textSecondary),
-                        tooltip: 'Exportar informe',
-                        onPressed: onExport,
-                      ),
                       if (SilmWindowControls.isCustomFrameSupported) ...[
                         const SizedBox(width: 6),
                         WindowCaptionButtons(
@@ -183,30 +171,7 @@ class AnalisisHeader extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(child: cicloSelector),
-                      const SizedBox(width: 8),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Comparar',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AnalyticsPalette.textSecondary,
-                              fontFamily: 'Inter',
-                            ),
-                          ),
-                          Switch(
-                            value: compareWithPrevious,
-                            activeThumbColor: AnalyticsPalette.accent,
-                            onChanged: onCompareChanged,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                  cicloSelector,
                 ],
               ),
             ),
@@ -289,38 +254,7 @@ class AnalisisHeader extends StatelessWidget {
                       // 1. Selector segmentado de ciclo
                       cicloSelector,
 
-                      // 2. Interruptor "Comparar ciclo"
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Comparar ciclo',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: AnalyticsPalette.textPrimary,
-                              fontFamily: 'Inter',
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Transform.scale(
-                            scale: 0.82,
-                            child: Switch(
-                              value: compareWithPrevious,
-                              activeThumbColor: AnalyticsPalette.accent,
-                              activeTrackColor: AnalyticsPalette.accent
-                                  .withValues(alpha: 0.35),
-                              inactiveThumbColor: AnalyticsPalette.isDark
-                                  ? const Color(0xFFA1A1AA)
-                                  : Colors.white,
-                              inactiveTrackColor: AnalyticsPalette.track,
-                              onChanged: onCompareChanged,
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // 3. Botón "Buscar ⌘F"
+                      // 2. Botón "Buscar ⌘F"
                       OutlinedButton.icon(
                         onPressed: onSearch,
                         style: OutlinedButton.styleFrom(
@@ -337,29 +271,6 @@ class AnalisisHeader extends StatelessWidget {
                             size: 15, color: AnalyticsPalette.textSecondary),
                         label: const Text(
                           'Buscar ⌘F',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            fontFamily: 'Inter',
-                          ),
-                        ),
-                      ),
-
-                      // 4. Botón "Exportar"
-                      OutlinedButton(
-                        onPressed: onExport,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          side: BorderSide(
-                              color: AnalyticsPalette.border, width: 1),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          foregroundColor: AnalyticsPalette.textPrimary,
-                        ),
-                        child: const Text(
-                          'Exportar',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -1061,6 +972,23 @@ class DetalleResumen extends StatelessWidget {
   final int investmentTypeIndex;
   final ValueChanged<int> onInvestmentTypeChanged;
   final String investmentSublabel;
+  final int summaryChartMode; // 0 = Inversión, 1 = Consumo, 2 = Piezas
+  final ValueChanged<int>? onSummaryChartModeChanged;
+  final double peakConsumptionGrams;
+  final String peakConsumptionMonth;
+  final int peakPiecesCount;
+  final String peakPiecesMonth;
+  final List<({String label, double grams, Color color, double percentage})>
+      topMaterials;
+  final List<
+      ({
+        String name,
+        double grams,
+        int tandas,
+        int pieces,
+        double percentage,
+      })> topPrinters;
+  final ValueChanged<AnalyticsSection>? onNavigateSection;
 
   const DetalleResumen({
     super.key,
@@ -1081,6 +1009,15 @@ class DetalleResumen extends StatelessWidget {
     required this.investmentTypeIndex,
     required this.onInvestmentTypeChanged,
     required this.investmentSublabel,
+    this.summaryChartMode = 0,
+    this.onSummaryChartModeChanged,
+    this.peakConsumptionGrams = 0,
+    this.peakConsumptionMonth = '',
+    this.peakPiecesCount = 0,
+    this.peakPiecesMonth = '',
+    this.topMaterials = const [],
+    this.topPrinters = const [],
+    this.onNavigateSection,
   });
 
   @override
@@ -1216,27 +1153,48 @@ class DetalleResumen extends StatelessWidget {
           Divider(color: AnalyticsPalette.border, height: 1),
           const SizedBox(height: 16),
 
-          // Subtítulo Evolución mensual y resumen de pedidos
+          // Subtítulo Evolución mensual + selector de métrica real
           Wrap(
             spacing: 10,
             runSpacing: 8,
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                'Evolución mensual',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AnalyticsPalette.textPrimary,
-                  fontFamily: 'Inter',
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'Evolución mensual',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AnalyticsPalette.textPrimary,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                  if (summaryChartMode == 0 &&
+                      peakMonth.isNotEmpty &&
+                      peakInvestment > 0)
+                    InsigniaEstado.info(
+                        'Mes pico · $peakMonth · \$${peakInvestment.toStringAsFixed(2)}')
+                  else if (summaryChartMode == 1 &&
+                      peakConsumptionMonth.isNotEmpty &&
+                      peakConsumptionGrams > 0)
+                    InsigniaEstado.info(
+                        'Mes pico · $peakConsumptionMonth · ${peakConsumptionGrams >= 1000 ? '${(peakConsumptionGrams / 1000).toStringAsFixed(2)} kg' : '${peakConsumptionGrams.toStringAsFixed(0)} g'}')
+                  else if (summaryChartMode == 2 &&
+                      peakPiecesMonth.isNotEmpty &&
+                      peakPiecesCount > 0)
+                    InsigniaEstado.info(
+                        'Mes pico · $peakPiecesMonth · $peakPiecesCount uds'),
+                ],
               ),
-              if (peakMonth.isNotEmpty && peakInvestment > 0) ...[
-                InsigniaEstado.info(
-                    'Mes pico · $peakMonth · \$${peakInvestment.toStringAsFixed(2)}'),
-              ],
-              InsigniaEstado.info('Pedidos · MXN'),
+              if (onSummaryChartModeChanged != null)
+                _buildSummaryChartToggle()
+              else
+                InsigniaEstado.info('Pedidos · MXN'),
             ],
           ),
 
@@ -1245,7 +1203,7 @@ class DetalleResumen extends StatelessWidget {
           // Gráfica de curva suave
           chartWidget,
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           // Nota instructiva
           Text(
@@ -1256,6 +1214,320 @@ class DetalleResumen extends StatelessWidget {
               fontFamily: 'Inter',
             ),
           ),
+
+          if (topMaterials.isNotEmpty || topPrinters.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Divider(color: AnalyticsPalette.border, height: 1),
+            const SizedBox(height: 18),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final matCard = _buildSummaryMaterialsCard();
+                final printerCard = _buildSummaryPrintersCard();
+                if (constraints.maxWidth < 680) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      matCard,
+                      const SizedBox(height: 16),
+                      printerCard,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: matCard),
+                    const SizedBox(width: 20),
+                    Expanded(child: printerCard),
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryChartToggle() {
+    return Container(
+      height: 26,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: AnalyticsPalette.track,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: AnalyticsPalette.border, width: 0.8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildChartModeOption(0, 'Inversión'),
+          _buildChartModeOption(1, 'Consumo'),
+          _buildChartModeOption(2, 'Piezas'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChartModeOption(int index, String label) {
+    final isSelected = summaryChartMode == index;
+    return InkWell(
+      key: ValueKey('summary_chart_mode_$index'),
+      onTap: () => onSummaryChartModeChanged?.call(index),
+      borderRadius: BorderRadius.circular(5),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AnalyticsPalette.segmentActiveBg
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(5),
+          boxShadow: isSelected ? AnalyticsPalette.cardShadow : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: isSelected
+                ? AnalyticsPalette.textPrimary
+                : AnalyticsPalette.textSecondary,
+            fontFamily: 'Inter',
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSummaryMaterialsCard() {
+    final visible = topMaterials.take(4).toList();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AnalyticsPalette.background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AnalyticsPalette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Distribución de consumo',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AnalyticsPalette.textPrimary,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+              ),
+              if (onNavigateSection != null) ...[
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => onNavigateSection!(AnalyticsSection.composicion),
+                  borderRadius: BorderRadius.circular(4),
+                  child: Text(
+                    'Ver detalle ›',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AnalyticsPalette.accent,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (visible.isEmpty)
+            Text(
+              'Sin consumo registrado en el periodo',
+              style: TextStyle(
+                fontSize: 12,
+                color: AnalyticsPalette.textSecondary,
+                fontFamily: 'Inter',
+              ),
+            )
+          else ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                height: 8,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < visible.length; i++)
+                      Expanded(
+                        flex: math.max(1, (visible[i].percentage * 100).round()),
+                        child: Container(
+                          color: visible[i].color,
+                          margin: EdgeInsets.only(
+                              right: i < visible.length - 1 ? 1.5 : 0),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < visible.length; i++) ...[
+              if (i > 0) const SizedBox(height: 7),
+              Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: visible[i].color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      visible[i].label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AnalyticsPalette.textPrimary,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                  ),
+                  Text(
+                    visible[i].grams >= 1000
+                        ? '${(visible[i].grams / 1000).toStringAsFixed(2)} kg'
+                        : '${visible[i].grams.toStringAsFixed(0)} g',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AnalyticsPalette.textPrimary,
+                      fontFamily: 'Inter',
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 34,
+                    child: Text(
+                      '${(visible[i].percentage * 100).toStringAsFixed(0)}%',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AnalyticsPalette.textSecondary,
+                        fontFamily: 'Inter',
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSummaryPrintersCard() {
+    final visible = topPrinters.take(4).toList();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AnalyticsPalette.background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AnalyticsPalette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Carga por impresora',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AnalyticsPalette.textPrimary,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+              ),
+              if (onNavigateSection != null) ...[
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => onNavigateSection!(AnalyticsSection.impresoras),
+                  borderRadius: BorderRadius.circular(4),
+                  child: Text(
+                    'Ver detalle ›',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AnalyticsPalette.accent,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (visible.isEmpty)
+            Text(
+              'Sin actividad de impresoras en el periodo',
+              style: TextStyle(
+                fontSize: 12,
+                color: AnalyticsPalette.textSecondary,
+                fontFamily: 'Inter',
+              ),
+            )
+          else
+            for (var i = 0; i < visible.length; i++) ...[
+              if (i > 0) const SizedBox(height: 9),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      visible[i].name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AnalyticsPalette.textPrimary,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${visible[i].tandas} ${visible[i].tandas == 1 ? 'tanda' : 'tandas'} · ${visible[i].grams >= 1000 ? '${(visible[i].grams / 1000).toStringAsFixed(2)} kg' : '${visible[i].grams.toStringAsFixed(0)} g'}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AnalyticsPalette.textPrimary,
+                      fontFamily: 'Inter',
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              BarraProgreso(
+                percentage: visible[i].percentage,
+                fillColor: AnalyticsPalette.accent,
+                height: 5,
+              ),
+            ],
         ],
       ),
     );
@@ -1330,15 +1602,20 @@ class DetalleProyectos extends StatelessWidget {
         double percentage,
       })> projects;
   final ValueChanged<String> onSelectProject;
+  final bool showAll;
+  final VoidCallback? onToggleShowAll;
 
   const DetalleProyectos({
     super.key,
     required this.projects,
     required this.onSelectProject,
+    this.showAll = false,
+    this.onToggleShowAll,
   });
 
   @override
   Widget build(BuildContext context) {
+    final displayed = showAll ? projects : projects.take(6).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1382,11 +1659,11 @@ class DetalleProyectos extends StatelessWidget {
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: projects.length,
+            itemCount: displayed.length,
             separatorBuilder: (_, __) =>
                 Divider(color: AnalyticsPalette.border, height: 1),
             itemBuilder: (context, index) {
-              final proj = projects[index];
+              final proj = displayed[index];
               final weightStr = proj.grams >= 1000
                   ? '${(proj.grams / 1000).toStringAsFixed(2)} kg'
                   : '${proj.grams.toStringAsFixed(0)} g';
@@ -1492,7 +1769,27 @@ class DetalleProyectos extends StatelessWidget {
             },
           ),
 
-        const SizedBox(height: 22),
+        if (projects.length > 6 && onToggleShowAll != null) ...[
+          const SizedBox(height: 12),
+          Center(
+            child: TextButton(
+              onPressed: onToggleShowAll,
+              child: Text(
+                showAll
+                    ? 'Ver menos ▴'
+                    : 'Ver los ${projects.length} proyectos (${projects.length - 6} más) ▾',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AnalyticsPalette.accent,
+                  fontFamily: 'Inter',
+                ),
+              ),
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 16),
 
         // Nota instructiva
         Text(
@@ -2409,16 +2706,6 @@ class DetalleComposicion extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'CATEGORÍAS DE USO',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'MATERIALES Y COLORES',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 12),
         // Encabezado
         Row(
           children: [

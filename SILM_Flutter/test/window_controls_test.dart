@@ -92,8 +92,6 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       var searchClicks = 0;
-      var exportClicks = 0;
-      var compareChanged = false;
 
       Widget buildHeader({required bool isCompact}) {
         return MaterialApp(
@@ -105,10 +103,7 @@ void main() {
                 onPressed: () {},
                 child: const Text('Ciclo'),
               ),
-              compareWithPrevious: false,
-              onCompareChanged: (_) => compareChanged = true,
               onSearch: () => searchClicks++,
-              onExport: () => exportClicks++,
               isCompact: isCompact,
             ),
           ),
@@ -119,6 +114,8 @@ void main() {
       await tester.pumpWidget(buildHeader(isCompact: false));
       await tester.pumpAndSettle();
 
+      expect(find.text('Comparar ciclo'), findsNothing);
+      expect(find.text('Exportar'), findsNothing);
       expect(
         find.ancestor(
           of: find.byType(WindowCaptionButtons),
@@ -128,7 +125,7 @@ void main() {
       );
       expect(
         find.ancestor(
-          of: find.text('Exportar'),
+          of: find.text('Buscar ⌘F'),
           matching: find.byType(WindowDragArea),
         ),
         findsNothing,
@@ -142,17 +139,15 @@ void main() {
       );
 
       await tester.tap(find.text('Buscar ⌘F'));
-      await tester.tap(find.text('Exportar'));
-      await tester.tap(find.byType(Switch));
       await tester.pump();
       expect(searchClicks, 1);
-      expect(exportClicks, 1);
-      expect(compareChanged, isTrue);
 
       // Compact layout
       await tester.pumpWidget(buildHeader(isCompact: true));
       await tester.pumpAndSettle();
 
+      expect(find.text('Comparar'), findsNothing);
+      expect(find.byTooltip('Exportar informe'), findsNothing);
       expect(
         find.ancestor(
           of: find.byType(WindowCaptionButtons),
@@ -162,17 +157,15 @@ void main() {
       );
       expect(
         find.ancestor(
-          of: find.byTooltip('Exportar informe'),
+          of: find.byTooltip('Buscar ⌘F'),
           matching: find.byType(WindowDragArea),
         ),
         findsNothing,
       );
 
       await tester.tap(find.byTooltip('Buscar ⌘F'));
-      await tester.tap(find.byTooltip('Exportar informe'));
       await tester.pump();
       expect(searchClicks, 2);
-      expect(exportClicks, 2);
     },
   );
 

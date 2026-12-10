@@ -7235,10 +7235,11 @@ class _AnalyticsState extends State<AnalyticsScreen> {
   String _selectedPeriod = 'ACTUAL';
   String? _selectedMonthKey;
   int _metricIndex = 0; // 0 = Gramos, 1 = Piezas, 2 = Costo estimado
+  int _summaryChartMode = 0; // 0 = Inversión, 1 = Consumo, 2 = Piezas
   int _investmentTypeIndex = 2; // 2 = Total (Filamento + Consumibles), 0 = Filamento, 1 = Consumibles
-  bool _compareWithPrevious = false;
   int _distributionTabIndex = 0; // 0 = Materiales, 1 = Categorías, 2 = Colores
   bool _showAllPrinters = false;
+  bool _showAllProjects = false;
 
   AnalyticsSection _selectedSection = AnalyticsSection.resumen;
   bool _showAllSpools = false;
@@ -7320,24 +7321,6 @@ class _AnalyticsState extends State<AnalyticsScreen> {
   List<AcademicSemesterInfo> _getAvailableSemesters() =>
       AcademicSemesterInfo.getAvailable(vm.allRecords);
 
-  AcademicSemesterInfo? _getComparativeSemesterInfo(
-      AcademicSemesterInfo current) {
-    if (current.isAll) return null;
-    if (current.semNum == 2) {
-      return AcademicSemesterInfo.getSpecific(current.year, 1);
-    } else {
-      return AcademicSemesterInfo.getSpecific(current.year - 1, 2);
-    }
-  }
-
-  List<PrintRecord> _getComparativeRecords(AcademicSemesterInfo compSem) {
-    final all = vm.allRecords;
-    if (all.isEmpty) return [];
-    final startMs = compSem.startDate.millisecondsSinceEpoch;
-    final endMs = compSem.endDate.millisecondsSinceEpoch;
-    return all.where((r) => r.date >= startMs && r.date <= endMs).toList();
-  }
-
   List<MaterialOrderInvestment> _getOrderInvestmentsForSemester(
     AcademicSemesterInfo semester,
   ) {
@@ -7367,6 +7350,9 @@ class _AnalyticsState extends State<AnalyticsScreen> {
 
   void _handleKeyEvent(KeyEvent event) {
     if (event is KeyDownEvent) {
+      final isShortcutF = event.logicalKey == LogicalKeyboardKey.keyF &&
+          (HardwareKeyboard.instance.isControlPressed ||
+              HardwareKeyboard.instance.isMetaPressed);
       if (event.logicalKey == LogicalKeyboardKey.escape) {
         if (_showSpotlight) {
           setState(() {
@@ -7376,7 +7362,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         } else if (_inspectedPiece != null) {
           setState(() => _inspectedPiece = null);
         }
-      } else if (event.logicalKey == LogicalKeyboardKey.slash) {
+      } else if (event.logicalKey == LogicalKeyboardKey.slash || isShortcutF) {
         if (!_showSpotlight) {
           setState(() => _showSpotlight = true);
           Future.microtask(() => _spotlightFocusNode.requestFocus());
@@ -7434,12 +7420,13 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         start = DateTime(activeSem.year, 8, 1);
         end = DateTime(activeSem.year, 12, 1);
       } else {
-        // ENERO - MAYO (se incluye JUN si existen registros)
+        // ENERO - MAYO (se incluye JUN si existen registros o pedidos)
         start = DateTime(activeSem.year, 1, 1);
         final hasJune = records.any((r) {
-          final m = DateTime.fromMillisecondsSinceEpoch(r.date).month;
-          return m >= 6;
-        });
+              final m = DateTime.fromMillisecondsSinceEpoch(r.date).month;
+              return m >= 6;
+            }) ||
+            orderInvestments.any((o) => o.createdAt.month >= 6);
         end = DateTime(activeSem.year, hasJune ? 6 : 5, 1);
       }
     }
@@ -7531,20 +7518,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
           orderInvestments: periodOrderInvestments,
         );
 
-        // Puntos mensuales del periodo comparativo (semestre anterior)
         List<_MonthlyDataPoint>? comparativePoints;
         List<_MonthlyDataPoint>? comparativeOrderPoints;
-        final compSem = _getComparativeSemesterInfo(activeSem);
-        if (_compareWithPrevious && compSem != null) {
-          final compRecords = _getComparativeRecords(compSem);
-          final compOrders = _getOrderInvestmentsForSemester(compSem);
-          comparativePoints = _getMonthlyPoints(compRecords, compSem);
-          comparativeOrderPoints = _getMonthlyPoints(
-            compRecords,
-            compSem,
-            orderInvestments: compOrders,
-          );
-        }
 
         // Si hay un mes seleccionado, filtramos los datos de detalle
         final displayedRecords = _selectedMonthKey != null
@@ -7698,21 +7673,29 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         int peakIndex = 0;
         double peakGrams = 0.0;
         int peakPieces = 0;
+        int peakPiecesIndex = 0;
         double maxVal = 0.0;
+        double maxGramsVal = 0.0;
+        double maxPiecesVal = 0.0;
         for (int i = 0; i < monthlyPoints.length; i++) {
           final pt = monthlyPoints[i];
           final v = _metricIndex == 0 ? pt.grams : pt.pieces.toDouble();
           if (v > maxVal) maxVal = v;
+          if (pt.grams > maxGramsVal) maxGramsVal = pt.grams;
+          if (pt.pieces > maxPiecesVal) maxPiecesVal = pt.pieces.toDouble();
           if (pt.grams > peakGrams) {
             peakGrams = pt.grams;
             peakIndex = i;
           }
           if (pt.pieces > peakPieces) {
             peakPieces = pt.pieces;
+            peakPiecesIndex = i;
           }
         }
         final peakName =
             monthlyPoints.isNotEmpty ? monthlyPoints[peakIndex].label : '';
+        final peakPiecesName =
+            monthlyPoints.isNotEmpty ? monthlyPoints[peakPiecesIndex].label : '';
         int investmentPeakIndex = 0;
         double investmentPeakValue = 0.0;
         double maxInvestmentValue = 0.0;
@@ -7766,43 +7749,56 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         // Vista previa dinámica para los items del menú izquierdo
         final previewResumen =
             '\$${selectedInvestment.toStringAsFixed(2)} · ${(displayedGrams / 1000).toStringAsFixed(2)} kg';
-        final previewEvolucion = 'Pico en $peakName';
-        final previewComposicion =
-            '${(dominantPct * 100).toInt()}% $dominantMat';
+        final previewEvolucion =
+            peakGrams > 0 ? 'Pico en $peakName' : 'Sin actividad';
+        final previewComposicion = displayedGrams > 0
+            ? '${(dominantPct * 100).toInt()}% $dominantMat'
+            : 'Sin datos';
         final previewProyectos = topPieces.isNotEmpty
             ? '${topPieces.first.name} ${(topProjPct * 100).toInt()}%'
             : 'Sin proyectos';
-        final previewImpresoras = '${sortedPrinters.length} activas';
+        final previewImpresoras =
+            '${sortedPrinters.length} ${sortedPrinters.length == 1 ? 'activa' : 'activas'}';
         final previewAlmacen = almacenStatus;
-        final previewComunidad = '$uniqueTotalRequesters usuarios';
+        final previewComunidad =
+            '$uniqueTotalRequesters ${uniqueTotalRequesters == 1 ? 'usuario' : 'usuarios'}';
+
+        // Listas resumidas reutilizadas en Resumen, Composición e Impresoras
+        final sortedMaterials = materialMap.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+        final summaryTopMaterials = <({
+          String label,
+          double grams,
+          Color color,
+          double percentage,
+        })>[
+          for (var i = 0; i < sortedMaterials.length; i++)
+            (
+              label: sortedMaterials[i].key,
+              grams: sortedMaterials[i].value,
+              color: AnalyticsPalette.distributionColors[
+                  i % AnalyticsPalette.distributionColors.length],
+              percentage: displayedGrams > 0
+                  ? (sortedMaterials[i].value / displayedGrams)
+                  : 0.0,
+            ),
+        ];
+
+        final summaryPrinters = sortedPrinters.map((name) {
+          final s = printerUsageMap[name]!;
+          final pct = displayedGrams > 0 ? (s.grams / displayedGrams) : 0.0;
+          return (
+            name: name,
+            grams: s.grams,
+            tandas: s.count,
+            pieces: s.pieces,
+            percentage: pct,
+          );
+        }).toList();
 
         // Comparativa porcentual con el ciclo anterior
         String? comparisonInversionDelta;
         bool isComparisonInversionPositive = true;
-        if (_compareWithPrevious && compSem != null) {
-          final compOrders = _getOrderInvestmentsForSemester(compSem);
-          final compFilamentInvestment = compOrders.fold(
-            0.0,
-            (total, order) => total + order.filamentCost,
-          );
-          final compConsumablesInvestment = compOrders.fold(
-            0.0,
-            (total, order) => total + order.consumablesCost,
-          );
-          final comparisonInvestment = _investmentTypeIndex == 0
-              ? compFilamentInvestment
-              : _investmentTypeIndex == 1
-                  ? compConsumablesInvestment
-                  : compFilamentInvestment + compConsumablesInvestment;
-          if (comparisonInvestment > 0) {
-            final diff = ((selectedInvestment - comparisonInvestment) /
-                    comparisonInvestment) *
-                100;
-            isComparisonInversionPositive = diff >= 0;
-            comparisonInversionDelta =
-                '${diff >= 0 ? '+' : ''}${diff.toStringAsFixed(1)}%';
-          }
-        }
 
         // Panel de Análisis de Producción Rediseñado (Lista tipo ajustes)
         return Focus(
@@ -7835,7 +7831,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                     );
                   }
 
-                  // 1. Encabezado con selector de ciclo, switch comparar, buscar y exportar
+                  // 1. Encabezado con selector de ciclo y búsqueda
                   final headerWidget = AnalisisHeader(
                     leading: leading,
                     periodLabel: activeSem.term,
@@ -7865,25 +7861,12 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                           .map((s) => (key: s.key, label: s.term))
                           .toList(),
                     ),
-                    compareWithPrevious: _compareWithPrevious,
-                    onCompareChanged: (val) =>
-                        setState(() => _compareWithPrevious = val),
                     onSearch: () {
                       setState(() {
                         _showSpotlight = true;
                         Future.microtask(
                             () => _spotlightFocusNode.requestFocus());
                       });
-                    },
-                    onExport: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ExportScreen(
-                            vm: vm,
-                            inventoryVm: widget.inventoryVm,
-                          ),
-                        ),
-                      );
                     },
                     isCompact: !isDesktop,
                   );
@@ -7908,6 +7891,27 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                   Widget detailWidget;
                   switch (_selectedSection) {
                     case AnalyticsSection.resumen:
+                      final int summaryPeakIndex;
+                      final double summaryMaxVal;
+                      final int? summaryInvTypeIdx;
+                      final int summaryMetricIdx;
+                      if (_summaryChartMode == 1) {
+                        summaryPeakIndex = peakIndex;
+                        summaryMaxVal = maxGramsVal;
+                        summaryInvTypeIdx = null;
+                        summaryMetricIdx = 0;
+                      } else if (_summaryChartMode == 2) {
+                        summaryPeakIndex = peakPiecesIndex;
+                        summaryMaxVal = maxPiecesVal;
+                        summaryInvTypeIdx = null;
+                        summaryMetricIdx = 1;
+                      } else {
+                        summaryPeakIndex = investmentPeakIndex;
+                        summaryMaxVal = maxInvestmentValue;
+                        summaryInvTypeIdx = _investmentTypeIndex;
+                        summaryMetricIdx = 0;
+                      }
+
                       detailWidget = DetalleResumen(
                         key: const ValueKey('detalle_resumen'),
                         periodDescription:
@@ -7923,14 +7927,28 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                             : 0.0,
                         peakMonth: investmentPeakName,
                         peakInvestment: investmentPeakValue,
+                        summaryChartMode: _summaryChartMode,
+                        onSummaryChartModeChanged: (mode) =>
+                            setState(() => _summaryChartMode = mode),
+                        peakConsumptionGrams: peakGrams,
+                        peakConsumptionMonth: peakName,
+                        peakPiecesCount: peakPieces,
+                        peakPiecesMonth: peakPiecesName,
+                        topMaterials: summaryTopMaterials,
+                        topPrinters: summaryPrinters,
+                        onNavigateSection: (section) => setState(() {
+                          _selectedSection = section;
+                          if (!isDesktop) _compactViewingDetail = true;
+                        }),
                         chartWidget: _buildChartCanvas(
                           points: monthlyPoints,
                           compPoints: comparativeOrderPoints ?? [],
-                          peakIndex: investmentPeakIndex,
-                          maxVal: maxInvestmentValue,
+                          peakIndex: summaryPeakIndex,
+                          maxVal: summaryMaxVal,
                           isAllHistory: activeSem.isAll,
-                          investmentTypeIndex: _investmentTypeIndex,
-                          height: 140,
+                          investmentTypeIndex: summaryInvTypeIdx,
+                          metricIndexOverride: summaryMetricIdx,
+                          height: 150,
                         ),
                         filterBanner: _selectedMonthKey != null
                             ? _buildMonthFilterBanner(activeSem)
@@ -8032,13 +8050,15 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                             setState(() => _distributionTabIndex = idx),
                         slices: slices,
                         totalGrams: displayedGrams,
-                        dominantLabel: dominantMat,
-                        dominantPercentage: dominantPct,
+                        dominantLabel:
+                            slices.isNotEmpty ? slices.first.label : '—',
+                        dominantPercentage:
+                            slices.isNotEmpty ? slices.first.percentage : 0.0,
                       );
                       break;
 
                     case AnalyticsSection.proyectos:
-                      final projs = topPieces.take(5).map((p) {
+                      final projs = topPieces.map((p) {
                         final pct = displayedGrams > 0
                             ? (p.totalGrams / displayedGrams)
                             : 0.0;
@@ -8054,6 +8074,9 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                       detailWidget = DetalleProyectos(
                         key: const ValueKey('detalle_proyectos'),
                         projects: projs,
+                        showAll: _showAllProjects,
+                        onToggleShowAll: () => setState(
+                            () => _showAllProjects = !_showAllProjects),
                         onSelectProject: (name) {
                           final p = pieceMap[name];
                           if (p != null) {
@@ -8249,9 +8272,14 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                       _buildSlidingInspector(records, avgCostPerGram),
                       if (_showSpotlight)
                         _buildSpotlightModal(
+                          isDesktop: isDesktop,
+                          records: displayedRecords,
                           topPieces: topPieces,
+                          materialMap: materialMap,
                           categoryMap: categoryMap,
                           colorMap: colorMap,
+                          printerUsageMap: printerUsageMap,
+                          inventoryItems: inventoryItems,
                         ),
                     ],
                   );
@@ -8331,6 +8359,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
     required bool isAllHistory,
     double height = 160,
     int? investmentTypeIndex,
+    int? metricIndexOverride,
   }) {
     if (points.isEmpty) {
       return Container(
@@ -8381,7 +8410,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
               painter: _MacProductionChartPainter(
                 points: points,
                 compPoints: compPoints,
-                metricIndex: _metricIndex,
+                metricIndex: metricIndexOverride ?? _metricIndex,
                 peakIndex: peakIndex,
                 maxVal: maxVal,
                 isDark: _isDarkMode,
@@ -8741,36 +8770,96 @@ class _AnalyticsState extends State<AnalyticsScreen> {
 
   // --- PALETA DE COMANDOS TIPO SPOTLIGHT ---
   Widget _buildSpotlightModal({
+    required bool isDesktop,
+    required List<PrintRecord> records,
     required List<_TopPieceStat> topPieces,
+    required Map<String, double> materialMap,
     required Map<String, double> categoryMap,
     required Map<String, double> colorMap,
+    required Map<String, ({int count, int pieces, double grams})>
+        printerUsageMap,
+    required List<InventoryItem> inventoryItems,
   }) {
     final query = _spotlightCtrl.text.trim().toLowerCase();
 
-    // Filtrar coincidencias
-    final matchingPieces = <String>{};
-    final matchingCategories = <String>{};
-    final matchingColors = <String>{};
+    void goToSection(AnalyticsSection section, {int? distributionTab}) {
+      setState(() {
+        _showSpotlight = false;
+        _selectedSection = section;
+        if (distributionTab != null) {
+          _distributionTabIndex = distributionTab;
+        }
+        if (!isDesktop) _compactViewingDetail = true;
+      });
+    }
 
-    for (final p in topPieces) {
-      if (p.name.toLowerCase().contains(query)) {
-        matchingPieces.add(p.name);
+    // Filtrar coincidencias reales en todas las entidades del panel
+    final matchingPieces = <_TopPieceStat>[];
+    final matchingMaterials = <String>[];
+    final matchingCategories = <String>[];
+    final matchingColors = <String>[];
+    final matchingPrinters = <String>[];
+    final matchingRequesters = <String>{};
+    final matchingSpools = <String>[];
+
+    if (query.isNotEmpty) {
+      for (final p in topPieces) {
+        final hasProjectMatch = records.any((r) =>
+            (r.pieceType.trim().isEmpty ? 'Sin Nombre' : r.pieceType.trim()) ==
+                p.name &&
+            (r.projectName ?? '').toLowerCase().contains(query));
+        if (p.name.toLowerCase().contains(query) || hasProjectMatch) {
+          matchingPieces.add(p);
+        }
+      }
+      for (final mat in materialMap.keys) {
+        if (mat.toLowerCase().contains(query)) matchingMaterials.add(mat);
+      }
+      for (final cat in categoryMap.keys) {
+        if (cat.toLowerCase().contains(query)) matchingCategories.add(cat);
+      }
+      for (final col in colorMap.keys) {
+        if (col.toLowerCase().contains(query)) matchingColors.add(col);
+      }
+      for (final printer in printerUsageMap.keys) {
+        if (printer.toLowerCase().contains(query)) {
+          matchingPrinters.add(printer);
+        }
+      }
+      for (final r in records) {
+        final reqName = (r.requesterName ?? '').trim();
+        final reqId = (r.requesterId ?? '').trim();
+        final reqType = (r.requesterType ?? '').trim();
+        if (reqName.isNotEmpty &&
+            (reqName.toLowerCase().contains(query) ||
+                reqId.toLowerCase().contains(query) ||
+                reqType.toLowerCase().contains(query))) {
+          matchingRequesters.add(
+              reqId.isNotEmpty ? '$reqName ($reqId)' : reqName);
+        }
+      }
+      for (final item in inventoryItems) {
+        if (item.stockActual <= 0.001) continue;
+        final label = '${item.material} ${item.color}'.trim();
+        if (label.toLowerCase().contains(query) ||
+            item.brand.toLowerCase().contains(query) ||
+            item.effectiveLocation.toLowerCase().contains(query)) {
+          matchingSpools.add(label);
+        }
       }
     }
-    for (final cat in categoryMap.keys) {
-      if (cat.toLowerCase().contains(query)) {
-        matchingCategories.add(cat);
-      }
-    }
-    for (final col in colorMap.keys) {
-      if (col.toLowerCase().contains(query)) {
-        matchingColors.add(col);
-      }
-    }
+
+    final hasResults = matchingPieces.isNotEmpty ||
+        matchingMaterials.isNotEmpty ||
+        matchingCategories.isNotEmpty ||
+        matchingColors.isNotEmpty ||
+        matchingPrinters.isNotEmpty ||
+        matchingRequesters.isNotEmpty ||
+        matchingSpools.isNotEmpty;
 
     return Stack(
       children: [
-        // Backdrop con desenfoque
+        // Backdrop
         Positioned.fill(
           child: GestureDetector(
             onTap: () => setState(() => _showSpotlight = false),
@@ -8783,8 +8872,8 @@ class _AnalyticsState extends State<AnalyticsScreen> {
         // Ventana flotante de Spotlight centrada
         Center(
           child: Container(
-            width: 540,
-            constraints: const BoxConstraints(maxHeight: 460),
+            width: 560,
+            constraints: const BoxConstraints(maxHeight: 480),
             decoration: BoxDecoration(
               color: surfaceWindow,
               borderRadius: BorderRadius.circular(14),
@@ -8815,22 +8904,46 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                           style: TextStyle(
                             color: textPrimary,
                             fontSize: 14,
-                            fontFamily: '-apple-system',
+                            fontFamily: 'Inter',
                           ),
                           decoration: InputDecoration(
                             hintText:
-                                'Buscar piezas, categorías, colores o comandos...',
+                                'Buscar piezas, impresoras, solicitantes, materiales, colores...',
                             hintStyle: TextStyle(
                               color: textSecondary,
                               fontSize: 13,
-                              fontFamily: '-apple-system',
+                              fontFamily: 'Inter',
                             ),
                             border: InputBorder.none,
                             isDense: true,
                           ),
                           onChanged: (_) => setState(() {}),
                           onSubmitted: (_) {
-                            setState(() => _showSpotlight = false);
+                            if (matchingPieces.isNotEmpty) {
+                              setState(() {
+                                _showSpotlight = false;
+                                _selectedSection = AnalyticsSection.proyectos;
+                                _inspectedPiece = matchingPieces.first;
+                                if (!isDesktop) _compactViewingDetail = true;
+                              });
+                            } else if (matchingPrinters.isNotEmpty) {
+                              goToSection(AnalyticsSection.impresoras);
+                            } else if (matchingMaterials.isNotEmpty) {
+                              goToSection(AnalyticsSection.composicion,
+                                  distributionTab: 0);
+                            } else if (matchingCategories.isNotEmpty) {
+                              goToSection(AnalyticsSection.composicion,
+                                  distributionTab: 1);
+                            } else if (matchingColors.isNotEmpty) {
+                              goToSection(AnalyticsSection.composicion,
+                                  distributionTab: 2);
+                            } else if (matchingRequesters.isNotEmpty) {
+                              goToSection(AnalyticsSection.comunidad);
+                            } else if (matchingSpools.isNotEmpty) {
+                              goToSection(AnalyticsSection.almacen);
+                            } else {
+                              setState(() => _showSpotlight = false);
+                            }
                           },
                         ),
                       ),
@@ -8849,7 +8962,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                             color: textSecondary,
                             fontSize: 9.5,
                             fontWeight: FontWeight.w700,
-                            fontFamily: '-apple-system',
+                            fontFamily: 'Inter',
                           ),
                         ),
                       ),
@@ -8864,72 +8977,7 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                     shrinkWrap: true,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     children: [
-                      // Accesos rápidos por comando
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 4),
-                        child: Text(
-                          'ACCIONES RÁPIDAS',
-                          style: TextStyle(
-                            color: textSecondary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.6,
-                            fontFamily: '-apple-system',
-                          ),
-                        ),
-                      ),
-                      _spotlightActionTile(
-                        icon: Icons.category_rounded,
-                        title: 'Consultar por categoría',
-                        subtitle: 'Organiza el análisis según tipo de pieza',
-                        onTap: () {
-                          setState(() {
-                            _showSpotlight = false;
-                          });
-                        },
-                      ),
-                      _spotlightActionTile(
-                        icon: Icons.palette_rounded,
-                        title: 'Consultar por color',
-                        subtitle:
-                            'Muestra estadísticas desglosadas por filamento',
-                        onTap: () {
-                          setState(() {
-                            _showSpotlight = false;
-                          });
-                        },
-                      ),
-                      _spotlightActionTile(
-                        icon: Icons.attach_money_rounded,
-                        title: 'Ver costos estimados',
-                        subtitle: 'Cálculo de costo de material por gramo',
-                        onTap: () {
-                          setState(() {
-                            _showSpotlight = false;
-                          });
-                        },
-                      ),
-                      _spotlightActionTile(
-                        icon: Icons.ios_share_rounded,
-                        title: 'Exportar este periodo',
-                        subtitle:
-                            'Genera PDF o Excel del semestre seleccionado',
-                        onTap: () {
-                          setState(() => _showSpotlight = false);
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ExportScreen(
-                                vm: vm,
-                                inventoryVm: widget.inventoryVm,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-
                       if (query.isNotEmpty) ...[
-                        const SizedBox(height: 8),
                         Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 4),
@@ -8940,44 +8988,153 @@ class _AnalyticsState extends State<AnalyticsScreen> {
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.6,
-                              fontFamily: '-apple-system',
+                              fontFamily: 'Inter',
                             ),
                           ),
                         ),
-                        for (final p in matchingPieces.take(3))
+                        if (!hasResults)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            child: Text(
+                              'Sin coincidencias en el periodo actual.',
+                              style: TextStyle(
+                                color: textSecondary,
+                                fontSize: 12,
+                                fontFamily: 'Inter',
+                              ),
+                            ),
+                          ),
+                        for (final p in matchingPieces.take(4))
                           _spotlightResultTile(
                             icon: Icons.view_in_ar_rounded,
-                            title: p,
-                            tag: 'Pieza',
+                            title: p.name,
+                            tag: 'Pieza · ${p.totalUnits} uds',
                             onTap: () {
                               setState(() {
                                 _showSpotlight = false;
+                                _selectedSection = AnalyticsSection.proyectos;
+                                _inspectedPiece = p;
+                                if (!isDesktop) _compactViewingDetail = true;
                               });
                             },
+                          ),
+                        for (final pr in matchingPrinters.take(3))
+                          _spotlightResultTile(
+                            icon: Icons.print_outlined,
+                            title: pr,
+                            tag: 'Impresora',
+                            onTap: () =>
+                                goToSection(AnalyticsSection.impresoras),
+                          ),
+                        for (final m in matchingMaterials.take(3))
+                          _spotlightResultTile(
+                            icon: Icons.layers_outlined,
+                            title: m,
+                            tag: 'Material',
+                            onTap: () => goToSection(
+                              AnalyticsSection.composicion,
+                              distributionTab: 0,
+                            ),
                           ),
                         for (final c in matchingCategories.take(3))
                           _spotlightResultTile(
                             icon: Icons.folder_open_rounded,
                             title: c,
                             tag: 'Categoría',
-                            onTap: () {
-                              setState(() {
-                                _showSpotlight = false;
-                              });
-                            },
+                            onTap: () => goToSection(
+                              AnalyticsSection.composicion,
+                              distributionTab: 1,
+                            ),
                           ),
                         for (final col in matchingColors.take(3))
                           _spotlightResultTile(
                             icon: Icons.circle,
                             title: col,
                             tag: 'Color',
-                            onTap: () {
-                              setState(() {
-                                _showSpotlight = false;
-                              });
-                            },
+                            onTap: () => goToSection(
+                              AnalyticsSection.composicion,
+                              distributionTab: 2,
+                            ),
                           ),
+                        for (final req in matchingRequesters.take(3))
+                          _spotlightResultTile(
+                            icon: Icons.person_outline_rounded,
+                            title: req,
+                            tag: 'Solicitante',
+                            onTap: () =>
+                                goToSection(AnalyticsSection.comunidad),
+                          ),
+                        for (final sp in matchingSpools.take(3))
+                          _spotlightResultTile(
+                            icon: Icons.inventory_2_outlined,
+                            title: sp,
+                            tag: 'Almacén',
+                            onTap: () => goToSection(AnalyticsSection.almacen),
+                          ),
+                        const SizedBox(height: 8),
                       ],
+
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 4),
+                        child: Text(
+                          'ACCIONES RÁPIDAS',
+                          style: TextStyle(
+                            color: textSecondary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            fontFamily: 'Inter',
+                          ),
+                        ),
+                      ),
+                      _spotlightActionTile(
+                        icon: Icons.pie_chart_outline_rounded,
+                        title: 'Consultar por material',
+                        subtitle: 'Desglose de gramos y porcentaje por polímero',
+                        onTap: () => goToSection(
+                          AnalyticsSection.composicion,
+                          distributionTab: 0,
+                        ),
+                      ),
+                      _spotlightActionTile(
+                        icon: Icons.category_rounded,
+                        title: 'Consultar por categoría',
+                        subtitle: 'Organiza el análisis según tipo de pieza',
+                        onTap: () => goToSection(
+                          AnalyticsSection.composicion,
+                          distributionTab: 1,
+                        ),
+                      ),
+                      _spotlightActionTile(
+                        icon: Icons.palette_rounded,
+                        title: 'Consultar por color',
+                        subtitle:
+                            'Muestra estadísticas desglosadas por filamento',
+                        onTap: () => goToSection(
+                          AnalyticsSection.composicion,
+                          distributionTab: 2,
+                        ),
+                      ),
+                      _spotlightActionTile(
+                        icon: Icons.print_outlined,
+                        title: 'Consultar carga de impresoras',
+                        subtitle: 'Tandas, piezas y gramos por equipo',
+                        onTap: () => goToSection(AnalyticsSection.impresoras),
+                      ),
+                      _spotlightActionTile(
+                        icon: Icons.inventory_2_outlined,
+                        title: 'Consultar estado del almacén',
+                        subtitle: 'Autonomía estimada y carretes disponibles',
+                        onTap: () => goToSection(AnalyticsSection.almacen),
+                      ),
+                      _spotlightActionTile(
+                        icon: Icons.group_outlined,
+                        title: 'Consultar comunidad atendida',
+                        subtitle: 'Estudiantes, docentes y otros solicitantes',
+                        onTap: () => goToSection(AnalyticsSection.comunidad),
+                      ),
                     ],
                   ),
                 ),

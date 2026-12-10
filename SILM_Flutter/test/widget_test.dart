@@ -400,6 +400,73 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'El resumen muestra gráficas de consumo/impresoras reales y búsqueda Spotlight funcional',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final printVm = PrintViewModel(AppDatabase());
+    final inventoryVm = InventoryViewModel(AppDatabase());
+    addTearDown(printVm.dispose);
+    addTearDown(inventoryVm.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: voxelTheme(),
+        home: AnalyticsScreen(
+          vm: printVm,
+          inventoryVm: inventoryVm,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    printVm.allRecords = [
+      PrintRecord(
+        id: 1,
+        date: now,
+        pieceType: 'Engrane Helicoidal',
+        figureCategory: 'Prototipo',
+        materials: [MaterialData(type: 'PLA', color: 0xFF111111, grams: 120)],
+        cantidad: 2,
+        printerName: 'Bambu A1 #1',
+        requesterName: 'Carlos Méndez',
+        requesterType: 'Estudiante',
+        requesterId: '21120001',
+      ),
+    ];
+    printVm.notifyListeners();
+    await tester.pumpAndSettle();
+
+    // Resumen muestra desglose real de consumo e impresoras
+    expect(find.text('Distribución de consumo'), findsOneWidget);
+    expect(find.text('Carga por impresora'), findsOneWidget);
+    expect(find.text('Bambu A1 #1'), findsOneWidget);
+
+    // Alternar gráfica de Evolución mensual en Resumen entre Inversión, Consumo y Piezas
+    await tester.tap(find.byKey(const ValueKey('summary_chart_mode_1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('240 g'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('summary_chart_mode_2')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 uds'), findsWidgets);
+
+    // Buscar en Spotlight y navegar a Impresoras
+    await tester.tap(find.text('Buscar ⌘F'));
+    await tester.pumpAndSettle();
+    expect(find.text('ACCIONES RÁPIDAS'), findsOneWidget);
+    expect(find.text('Exportar este periodo'), findsNothing);
+
+    await tester.tap(find.text('Consultar carga de impresoras'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('detalle_impresoras')), findsOneWidget);
+  });
+
   testWidgets('El análisis de producción se adapta al ancho de pantalla',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1440, 720);
