@@ -5021,6 +5021,7 @@ class _FormState extends State<PrintFormScreen> {
         title: 'Datos del Solicitante',
         subtitle:
             'Identificación institucional de quien solicita el servicio de impresión',
+        icon: Icons.person_outline_rounded,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -5289,6 +5290,7 @@ class _FormState extends State<PrintFormScreen> {
   Widget _buildPrinterInfoPanel() => formCard(
         title: 'DATOS DE LA IMPRESORA',
         subtitle: 'Identifica la impresora o impresoras utilizadas',
+        icon: Icons.print_outlined,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final fitsInRow = constraints.maxWidth >= 520;
@@ -5571,22 +5573,19 @@ class _FormState extends State<PrintFormScreen> {
                 : 'EDITAR IMPRESIÓN',
             () => goBack(context),
           ),
-          backgroundColor: bgBase,
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: double.infinity),
-              child: ListView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                children: [
-                  _buildRequesterPanel(),
-                  const SizedBox(height: 16),
-                  _buildPrinterInfoPanel(),
-                  const SizedBox(height: 16),
-                  formCard(
-                    title: 'INFORMACIÓN DE LA PIEZA',
-                    subtitle:
-                        'Datos del proyecto, archivo 3D y tiempo de impresión',
+          backgroundColor: AnalyticsPalette.background,
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 10, 24, 32),
+            children: [
+              _buildRequesterPanel(),
+                    const SizedBox(height: 16),
+                    _buildPrinterInfoPanel(),
+                    const SizedBox(height: 16),
+                    formCard(
+                      title: 'INFORMACIÓN DE LA PIEZA',
+                      subtitle:
+                          'Datos del proyecto, archivo 3D y tiempo de impresión',
+                      icon: Icons.view_in_ar_outlined,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -5767,6 +5766,7 @@ class _FormState extends State<PrintFormScreen> {
                     title: 'MATERIALES UTILIZADOS',
                     subtitle:
                         'Gramos consumidos POR UNIDAD de pieza individual',
+                    icon: Icons.palette_outlined,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -5774,7 +5774,7 @@ class _FormState extends State<PrintFormScreen> {
                           'Combinación de material',
                           style: TextStyle(
                             color: textPrimary,
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -5785,7 +5785,7 @@ class _FormState extends State<PrintFormScreen> {
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
-                          activeColor: accentPetrol,
+                          activeColor: AnalyticsPalette.accent,
                           onChanged: (value) => setState(
                             () => _hasMaterialCombination = value ?? false,
                           ),
@@ -5808,26 +5808,26 @@ class _FormState extends State<PrintFormScreen> {
                             onPressed: () => setState(() => materials.add(
                                   _MaterialForm('PLA', '', null, '', true),
                                 )),
-                            icon: const Icon(Icons.add,
-                                size: 16, color: accentPetrol),
-                            label: const Text(
+                            icon: Icon(Icons.add_rounded,
+                                size: 17, color: AnalyticsPalette.accentDark),
+                            label: Text(
                               'AGREGAR OTRO MATERIAL',
                               style: TextStyle(
-                                color: accentPetrol,
+                                color: AnalyticsPalette.accentDark,
                                 fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.4,
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 16, vertical: 12),
-                              side: const BorderSide(
-                                  color: accentPetrol, width: 1.2),
+                              side: BorderSide(color: AnalyticsPalette.border),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              backgroundColor: surfaceElevated,
+                              backgroundColor: AnalyticsPalette.accentLight
+                                  .withValues(alpha: 0.45),
                             ),
                           ),
                         ),
@@ -5843,6 +5843,7 @@ class _FormState extends State<PrintFormScreen> {
                     title: 'Comentarios y Observaciones',
                     subtitle:
                         'Notas adicionales sobre la impresión o incidencias',
+                    icon: Icons.notes_rounded,
                     child: TextField(
                       controller: notes,
                       minLines: 2,
@@ -5853,20 +5854,24 @@ class _FormState extends State<PrintFormScreen> {
                               'Notas sobre el acabado, tolerancias, propósito o incidencias'),
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  techButton(
-                    'GUARDAR REGISTRO',
-                    _save,
-                    icon: Icons.save_outlined,
-                    height: 46,
+                  const SizedBox(height: 22),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(
+                      width: 240,
+                      child: techButton(
+                        'GUARDAR REGISTRO',
+                        _save,
+                        icon: Icons.save_outlined,
+                        color: AnalyticsPalette.accent,
+                        height: 44,
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 20),
                 ],
               ),
             ),
-          ),
-        ),
-      );
+          );
 
   Widget _buildLiveConsumptionSummary() {
     final printerList = getSelectedPrinterList();
@@ -6043,6 +6048,7 @@ class _FormState extends State<PrintFormScreen> {
       child: formCard(
         title: 'Combinación de material y colores',
         subtitle: 'Materiales, colores y gramos consumidos',
+        icon: Icons.merge_type_rounded,
         child: Table(
           columnWidths: const {
             0: FlexColumnWidth(1),
@@ -10617,101 +10623,46 @@ class _ExportState extends State<ExportScreen> {
       appBar: darkAppBar(
         'EXPORTAR DATOS',
         widget.onToggleMenu ?? () => goBack(context),
-        subtitle: 'Generación de reportes en PDF y hojas de cálculo Excel',
+        subtitle:
+            'Centro de reportes · ${tab == 0 ? 'Impresiones' : 'Inventario'} · ${_getPeriodLabel()}',
         leadingWidget:
             widget.onToggleMenu != null ? const SidebarToggleIcon() : null,
         leadingIcon: Icons.arrow_back,
         onHoverEnter: widget.onHoverMenu,
         hideLeading: widget.isPinned,
       ),
-      backgroundColor: bgBase,
-      body: Column(
-        children: [
-          // Segmented Tabs
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            padding: const EdgeInsets.all(4),
+      backgroundColor: AnalyticsPalette.background,
+      body: LayoutBuilder(
+        builder: (context, outerConstraints) {
+          final isDesktop = outerConstraints.maxWidth >= 920;
+
+          final periodDropdown = Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: surfaceCard,
+              color: AnalyticsPalette.cardBg,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: borderSubtle),
+              border: Border.all(color: AnalyticsPalette.border),
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: _tabButton(
-                      'IMPRESIONES (${widget.vm.allRecords.length})',
-                      0,
-                      Icons.layers_outlined),
-                ),
-                Expanded(
-                  child: _tabButton(
-                      'INVENTARIO (${inventory.inventoryItems.length})',
-                      1,
-                      Icons.inventory_2_outlined),
-                ),
-              ],
-            ),
-          ),
-
-          // Barra de Búsqueda y Filtros
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: surfaceCard,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: borderSubtle),
-            ),
-            child: Row(
-              children: [
-                // Campo de Búsqueda Rápida
-                Expanded(
-                  flex: 3,
-                  child: Container(
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: surfaceElevated,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: borderSubtle),
-                    ),
-                    child: TextField(
-                      controller: _searchCtrl,
-                      onChanged: (v) => setState(() => searchQuery = v),
-                      style: TextStyle(color: textPrimary, fontSize: 12),
-                      decoration: InputDecoration(
-                        hintText: tab == 0
-                            ? 'Buscar por pieza, material o categoría...'
-                            : 'Buscar por material, color o marca...',
-                        hintStyle: TextStyle(color: textMuted, fontSize: 12),
-                        prefixIcon:
-                            Icon(Icons.search, size: 16, color: textSecondary),
-                        suffixIcon: searchQuery.isNotEmpty
-                            ? IconButton(
-                                icon: Icon(Icons.close,
-                                    size: 14, color: textSecondary),
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  setState(() => searchQuery = '');
-                                },
-                              )
-                            : null,
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 9),
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(width: 10),
-
-                // Selector de Periodo y Semestre (disponible en ambas pestañas: Impresiones e Inventario)
+                Icon(Icons.calendar_today_outlined,
+                    size: 14, color: AnalyticsPalette.textSecondary),
+                const SizedBox(width: 8),
                 DropdownButton<String>(
                   value: period,
                   isDense: true,
                   underline: const SizedBox.shrink(),
-                  style: TextStyle(color: textPrimary, fontSize: 12),
-                  dropdownColor: surfaceCard,
+                  icon: Icon(Icons.keyboard_arrow_down_rounded,
+                      size: 18, color: AnalyticsPalette.textSecondary),
+                  style: TextStyle(
+                    color: AnalyticsPalette.textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    fontFamily: 'Inter',
+                  ),
+                  dropdownColor: AnalyticsPalette.cardBg,
                   items: periodOptions
                       .map(
                         (option) => DropdownMenuItem<String>(
@@ -10732,288 +10683,736 @@ class _ExportState extends State<ExportScreen> {
                     });
                   },
                 ),
-                const SizedBox(width: 8),
-
-                // Selectores de Inventario (solo en tab Inventario)
-                if (tab == 1) ...[
-                  // 1. Selector de Tipo de Material
-                  SilmPopupDropdown<String>(
-                    value: _availableMaterials.contains(inventoryMaterialFilter)
-                        ? inventoryMaterialFilter
-                        : 'TODOS',
-                    height: 36,
-                    leadingIcon: Icons.layers_outlined,
-                    highlightWhenNotDefault: true,
-                    defaultValue: 'TODOS',
-                    tooltip: 'Filtrar por material',
-                    options: _availableMaterials.map((mat) {
-                      final isAll = mat == 'TODOS';
-                      return SilmDropdownOption<String>(
-                        value: mat,
-                        label: isAll ? 'Todos los materiales' : mat,
-                        icon: isAll ? Icons.category_outlined : Icons.layers,
-                      );
-                    }).toList(),
-                    onSelected: (v) {
-                      setState(() {
-                        inventoryMaterialFilter = v;
-                        selectedInventory.clear();
-                        selectedInventory
-                            .addAll(_filteredInventory.map((i) => i.id));
-                      });
-                    },
-                  ),
-
-                  const SizedBox(width: 8),
-
-                  // 2. Selector de Bajo Stock
-                  SilmPopupDropdown<String>(
-                    value: inventoryStockFilter,
-                    height: 36,
-                    leadingIcon: inventoryStockFilter == 'BAJO'
-                        ? Icons.warning_amber_rounded
-                        : (inventoryStockFilter == 'AGOTADO'
-                            ? Icons.remove_circle_outline
-                            : (inventoryStockFilter == 'OPTIMO'
-                                ? Icons.check_circle_outline
-                                : Icons.inventory_2_outlined)),
-                    highlightWhenNotDefault: true,
-                    defaultValue: 'TODOS',
-                    activeColor: inventoryStockFilter == 'BAJO'
-                        ? Colors.amber.shade700
-                        : (inventoryStockFilter == 'AGOTADO'
-                            ? Colors.redAccent
-                            : (inventoryStockFilter == 'OPTIMO'
-                                ? Colors.green
-                                : accentPetrol)),
-                    tooltip: 'Filtrar por nivel de stock',
-                    options: const [
-                      SilmDropdownOption<String>(
-                        value: 'TODOS',
-                        label: 'Todo el stock',
-                        icon: Icons.inventory_2_outlined,
-                      ),
-                      SilmDropdownOption<String>(
-                        value: 'BAJO',
-                        label: 'Bajo stock (≤ 20%)',
-                        icon: Icons.warning_amber_rounded,
-                        dividerBefore: true,
-                      ),
-                      SilmDropdownOption<String>(
-                        value: 'AGOTADO',
-                        label: 'Agotados (0 g)',
-                        icon: Icons.remove_circle_outline,
-                      ),
-                      SilmDropdownOption<String>(
-                        value: 'OPTIMO',
-                        label: 'Stock óptimo (> 20%)',
-                        icon: Icons.check_circle_outline,
-                      ),
-                    ],
-                    onSelected: (v) {
-                      setState(() {
-                        inventoryStockFilter = v;
-                        selectedInventory.clear();
-                        selectedInventory
-                            .addAll(_filteredInventory.map((i) => i.id));
-                      });
-                    },
-                  ),
-
-                  const SizedBox(width: 8),
-                ],
-
-                // Botón Seleccionar Visibles
-                InkWell(
-                  onTap: _toggleSelectAll,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: _areAllVisibleSelected
-                          ? accentPetrol.withValues(alpha: 0.12)
-                          : surfaceElevated,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: _areAllVisibleSelected
-                            ? accentPetrol
-                            : borderSubtle,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _areAllVisibleSelected
-                              ? Icons.check_box
-                              : Icons.check_box_outline_blank,
-                          size: 16,
-                          color: _areAllVisibleSelected
-                              ? accentPetrol
-                              : textSecondary,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _areAllVisibleSelected
-                              ? 'Deseleccionar'
-                              : 'Todos ($visibleCount)',
-                          style: TextStyle(
-                            color: _areAllVisibleSelected
-                                ? accentPetrol
-                                : textSecondary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ],
             ),
-          ),
+          );
 
-          // KPI Live Summary Bar
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: surfaceCard,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: borderSubtle),
-            ),
-            child: Row(
-              children: [
-                _kpiChip(
-                  Icons.checklist_rounded,
-                  '$selectedCount de $visibleCount seleccionados',
-                  color: accentPetrol,
-                ),
-                const SizedBox(width: 18),
-                if (tab == 0) ...[
-                  _kpiChip(Icons.layers_outlined, '$totalPieces piezas'),
-                  const SizedBox(width: 18),
-                  _kpiChip(Icons.scale_outlined,
-                      '${totalGrams.toStringAsFixed(1)} g consumo'),
-                ] else ...[
-                  _kpiChip(Icons.inventory_2_outlined,
-                      '${totalStock.toStringAsFixed(0)} g stock'),
+          final workspaceCard = _buildExportWorkspace(
+            context: context,
+            prints: prints,
+            inventoryList: inventoryList,
+            visibleCount: visibleCount,
+            periodDropdown: periodDropdown,
+          );
+
+          if (isDesktop) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(24, 6, 24, 24),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 288,
+                    child: SingleChildScrollView(
+                      child: _buildExportSidebar(
+                        context: context,
+                        selectedCount: selectedCount,
+                        visibleCount: visibleCount,
+                        totalPieces: totalPieces,
+                        totalGrams: totalGrams,
+                        totalStock: totalStock,
+                        visiblePrintsCount: prints.length,
+                        visibleInventoryCount: inventoryList.length,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 22),
+                  Expanded(child: workspaceCard),
                 ],
-              ],
-            ),
-          ),
-
-          // Lista Tabular de Registros
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              decoration: BoxDecoration(
-                color: surfaceCard,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: borderSubtle),
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: LayoutBuilder(builder: (context, constraints) {
-                  final isWide = constraints.maxWidth >= 720;
+            );
+          }
 
-                  if (tab == 0) {
-                    if (prints.isEmpty) {
-                      return _emptyState(
-                          'No hay impresiones en este periodo o filtro');
-                    }
-                    return Column(
-                      children: [
-                        if (isWide) _printsTableHeader(),
-                        Expanded(
-                          child: ListView.separated(
-                            itemCount: prints.length,
-                            separatorBuilder: (_, __) =>
-                                Divider(height: 1, color: borderSubtle),
-                            itemBuilder: (_, index) {
-                              final r = prints[index];
-                              final checked = selectedPrint.contains(r.id);
-                              return _printTableRow(r, checked, isWide);
-                            },
-                          ),
-                        ),
-                      ],
-                    );
-                  } else {
-                    if (inventoryList.isEmpty) {
-                      return _emptyState('No hay materiales en este filtro');
-                    }
-                    return Column(
-                      children: [
-                        if (isWide) _inventoryTableHeader(),
-                        Expanded(
-                          child: ListView.separated(
-                            itemCount: inventoryList.length,
-                            separatorBuilder: (_, __) =>
-                                Divider(height: 1, color: borderSubtle),
-                            itemBuilder: (_, index) {
-                              final item = inventoryList[index];
-                              final checked =
-                                  selectedInventory.contains(item.id);
-                              return _inventoryTableRow(item, checked, isWide);
-                            },
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                }),
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildCompactExportHeader(
+                  context: context,
+                  selectedCount: selectedCount,
+                  visibleCount: visibleCount,
+                  totalPieces: totalPieces,
+                  totalGrams: totalGrams,
+                  totalStock: totalStock,
+                ),
+                const SizedBox(height: 14),
+                Expanded(child: workspaceCard),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildExportSidebar({
+    required BuildContext context,
+    required int selectedCount,
+    required int visibleCount,
+    required int totalPieces,
+    required double totalGrams,
+    required double totalStock,
+    required int visiblePrintsCount,
+    required int visibleInventoryCount,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AnalyticsPalette.cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AnalyticsPalette.border),
+        boxShadow: AnalyticsPalette.cardShadow,
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+            child: Text(
+              'TIPO DE REPORTE',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: AnalyticsPalette.textSecondary,
+                fontFamily: 'Inter',
               ),
             ),
           ),
-
-          // Bottom Action Bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: surfaceCard,
-              border: Border(top: BorderSide(color: borderSubtle)),
-            ),
-            child: Row(
+          _tabButton(
+            'IMPRESIONES (${widget.vm.allRecords.length})',
+            0,
+            Icons.layers_outlined,
+            subtitle: '$visiblePrintsCount en filtro',
+          ),
+          const SizedBox(height: 4),
+          _tabButton(
+            'INVENTARIO (${inventory.inventoryItems.length})',
+            1,
+            Icons.inventory_2_outlined,
+            subtitle: '$visibleInventoryCount en filtro',
+          ),
+          const SizedBox(height: 14),
+          Divider(height: 1, thickness: 1, color: AnalyticsPalette.border),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  'RESUMEN DE EXPORTACIÓN',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: AnalyticsPalette.textSecondary,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      '$selectedCount',
+                      style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w600,
+                        color: AnalyticsPalette.textPrimary,
+                        letterSpacing: -0.8,
+                        fontFamily: 'Inter',
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'de $visibleCount',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AnalyticsPalette.textSecondary,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
                 Text(
                   selectedCount == 0
                       ? 'Ningún registro seleccionado'
                       : '$selectedCount listo${selectedCount > 1 ? 's' : ''} para exportar',
                   style: TextStyle(
-                    color: selectedCount > 0 ? textPrimary : textMuted,
                     fontSize: 12,
+                    color: AnalyticsPalette.textSecondary,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AnalyticsPalette.background,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AnalyticsPalette.border),
+                  ),
+                  child: tab == 0
+                      ? Row(
+                          children: [
+                            Expanded(
+                              child: _miniStat(
+                                'PIEZAS',
+                                '$totalPieces',
+                              ),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 28,
+                              color: AnalyticsPalette.border,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _miniStat(
+                                'CONSUMO',
+                                '${totalGrams.toStringAsFixed(1)} g',
+                              ),
+                            ),
+                          ],
+                        )
+                      : _miniStat(
+                          'STOCK SELECCIONADO',
+                          '${totalStock.toStringAsFixed(0)} g',
+                        ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Divider(height: 1, thickness: 1, color: AnalyticsPalette.border),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 40,
+            child: FilledButton.icon(
+              onPressed: () => _export(context, 'Excel'),
+              icon: const Icon(Icons.table_chart_outlined, size: 16),
+              label: Text(
+                'EXPORTAR EXCEL ($selectedCount)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  fontFamily: 'Inter',
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: AnalyticsPalette.accent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          if (tab == 1) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 40,
+              child: OutlinedButton.icon(
+                onPressed: () => _showWordExportDialog(context),
+                icon: Icon(Icons.description_outlined,
+                    size: 16, color: AnalyticsPalette.accentDark),
+                label: Text(
+                  'EXPORTAR WORD ($selectedCount)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
+                    color: AnalyticsPalette.accentDark,
+                    fontFamily: 'Inter',
                   ),
                 ),
-                const Spacer(),
-                SizedBox(
-                  width: 185,
-                  child: techButton(
-                    'EXPORTAR EXCEL ($selectedCount)',
-                    () => _export(context, 'Excel'),
-                    icon: Icons.table_chart_outlined,
-                    color: accentPetrol,
-                    foreground: Colors.white,
-                    height: 40,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor:
+                      AnalyticsPalette.accentLight.withValues(alpha: 0.45),
+                  side: BorderSide(color: AnalyticsPalette.border),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                if (tab == 1) ...[
-                  const SizedBox(width: 12),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _miniStat(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: AnalyticsPalette.textSecondary,
+            fontFamily: 'Inter',
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: AnalyticsPalette.textPrimary,
+            fontFamily: 'Inter',
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCompactExportHeader({
+    required BuildContext context,
+    required int selectedCount,
+    required int visibleCount,
+    required int totalPieces,
+    required double totalGrams,
+    required double totalStock,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AnalyticsPalette.cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AnalyticsPalette.border),
+        boxShadow: AnalyticsPalette.cardShadow,
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _tabButton(
+                  'IMPRESIONES (${widget.vm.allRecords.length})',
+                  0,
+                  Icons.layers_outlined,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _tabButton(
+                  'INVENTARIO (${inventory.inventoryItems.length})',
+                  1,
+                  Icons.inventory_2_outlined,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Wrap(
+                spacing: 14,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _kpiChip(
+                    Icons.checklist_rounded,
+                    '$selectedCount de $visibleCount seleccionados',
+                    color: AnalyticsPalette.accent,
+                  ),
+                  if (tab == 0) ...[
+                    _kpiChip(Icons.layers_outlined, '$totalPieces piezas'),
+                    _kpiChip(Icons.scale_outlined,
+                        '${totalGrams.toStringAsFixed(1)} g'),
+                  ] else
+                    _kpiChip(Icons.inventory_2_outlined,
+                        '${totalStock.toStringAsFixed(0)} g stock'),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
                   SizedBox(
-                    width: 195,
-                    child: techButton(
-                      'EXPORTAR WORD ($selectedCount)',
-                      () => _showWordExportDialog(context),
-                      icon: Icons.description_outlined,
-                      color: const Color(0xFF1E40AF),
-                      foreground: Colors.white,
-                      height: 40,
+                    height: 36,
+                    child: FilledButton.icon(
+                      onPressed: () => _export(context, 'Excel'),
+                      icon: const Icon(Icons.table_chart_outlined, size: 15),
+                      label: Text(
+                        'EXPORTAR EXCEL ($selectedCount)',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontFamily: 'Inter',
+                        ),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AnalyticsPalette.accent,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (tab == 1)
+                    SizedBox(
+                      height: 36,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _showWordExportDialog(context),
+                        icon: Icon(Icons.description_outlined,
+                            size: 15, color: AnalyticsPalette.accentDark),
+                        label: Text(
+                          'EXPORTAR WORD ($selectedCount)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AnalyticsPalette.accentDark,
+                            fontFamily: 'Inter',
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: AnalyticsPalette.accentLight
+                              .withValues(alpha: 0.45),
+                          side: BorderSide(color: AnalyticsPalette.border),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExportWorkspace({
+    required BuildContext context,
+    required List<PrintRecord> prints,
+    required List<InventoryItem> inventoryList,
+    required int visibleCount,
+    required Widget periodDropdown,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AnalyticsPalette.cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AnalyticsPalette.border),
+        boxShadow: AnalyticsPalette.cardShadow,
+      ),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Encabezado del panel derecho
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    tab == 0
+                        ? 'Registros de Impresión'
+                        : 'Materiales en Inventario',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AnalyticsPalette.textPrimary,
+                      fontFamily: 'Inter',
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_getPeriodLabel()} · Haz clic en una fila para incluir o excluir del archivo',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AnalyticsPalette.textSecondary,
+                      fontFamily: 'Inter',
                     ),
                   ),
                 ],
+              ),
+              InkWell(
+                onTap: _toggleSelectAll,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: _areAllVisibleSelected
+                        ? AnalyticsPalette.accentLight
+                        : AnalyticsPalette.cardBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _areAllVisibleSelected
+                          ? AnalyticsPalette.accent.withValues(alpha: 0.45)
+                          : AnalyticsPalette.border,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _areAllVisibleSelected
+                            ? Icons.check_box_rounded
+                            : Icons.check_box_outline_blank_rounded,
+                        size: 16,
+                        color: _areAllVisibleSelected
+                            ? AnalyticsPalette.accent
+                            : AnalyticsPalette.textSecondary,
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        _areAllVisibleSelected
+                            ? 'Deseleccionar'
+                            : 'Todos ($visibleCount)',
+                        style: TextStyle(
+                          color: _areAllVisibleSelected
+                              ? AnalyticsPalette.accentDark
+                              : AnalyticsPalette.textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontFamily: 'Inter',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // Barra de búsqueda y filtros
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 220, maxWidth: 340),
+                child: Container(
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AnalyticsPalette.background,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AnalyticsPalette.border),
+                  ),
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => setState(() => searchQuery = v),
+                    style: TextStyle(
+                      color: AnalyticsPalette.textPrimary,
+                      fontSize: 12.5,
+                      fontFamily: 'Inter',
+                    ),
+                    decoration: InputDecoration(
+                      hintText: tab == 0
+                          ? 'Buscar pieza, material o categoría...'
+                          : 'Buscar material, color o marca...',
+                      hintStyle: TextStyle(
+                        color: AnalyticsPalette.textSecondary,
+                        fontSize: 12,
+                        fontFamily: 'Inter',
+                      ),
+                      prefixIcon: Icon(Icons.search_rounded,
+                          size: 16, color: AnalyticsPalette.textSecondary),
+                      suffixIcon: searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: Icon(Icons.close_rounded,
+                                  size: 15,
+                                  color: AnalyticsPalette.textSecondary),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => searchQuery = '');
+                              },
+                            )
+                          : null,
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                    ),
+                  ),
+                ),
+              ),
+              periodDropdown,
+              if (tab == 1) ...[
+                SilmPopupDropdown<String>(
+                  value: _availableMaterials.contains(inventoryMaterialFilter)
+                      ? inventoryMaterialFilter
+                      : 'TODOS',
+                  height: 36,
+                  leadingIcon: Icons.layers_outlined,
+                  highlightWhenNotDefault: true,
+                  defaultValue: 'TODOS',
+                  tooltip: 'Filtrar por material',
+                  options: _availableMaterials.map((mat) {
+                    final isAll = mat == 'TODOS';
+                    return SilmDropdownOption<String>(
+                      value: mat,
+                      label: isAll ? 'Todos los materiales' : mat,
+                      icon: isAll ? Icons.category_outlined : Icons.layers,
+                    );
+                  }).toList(),
+                  onSelected: (v) {
+                    setState(() {
+                      inventoryMaterialFilter = v;
+                      selectedInventory.clear();
+                      selectedInventory
+                          .addAll(_filteredInventory.map((i) => i.id));
+                    });
+                  },
+                ),
+                SilmPopupDropdown<String>(
+                  value: inventoryStockFilter,
+                  height: 36,
+                  leadingIcon: inventoryStockFilter == 'BAJO'
+                      ? Icons.warning_amber_rounded
+                      : (inventoryStockFilter == 'AGOTADO'
+                          ? Icons.remove_circle_outline
+                          : (inventoryStockFilter == 'OPTIMO'
+                              ? Icons.check_circle_outline
+                              : Icons.inventory_2_outlined)),
+                  highlightWhenNotDefault: true,
+                  defaultValue: 'TODOS',
+                  activeColor: inventoryStockFilter == 'BAJO'
+                      ? AnalyticsPalette.amberText
+                      : (inventoryStockFilter == 'AGOTADO'
+                          ? AnalyticsPalette.redText
+                          : (inventoryStockFilter == 'OPTIMO'
+                              ? AnalyticsPalette.greenText
+                              : AnalyticsPalette.accent)),
+                  tooltip: 'Filtrar por nivel de stock',
+                  options: const [
+                    SilmDropdownOption<String>(
+                      value: 'TODOS',
+                      label: 'Todo el stock',
+                      icon: Icons.inventory_2_outlined,
+                    ),
+                    SilmDropdownOption<String>(
+                      value: 'BAJO',
+                      label: 'Bajo stock (≤ 20%)',
+                      icon: Icons.warning_amber_rounded,
+                      dividerBefore: true,
+                    ),
+                    SilmDropdownOption<String>(
+                      value: 'AGOTADO',
+                      label: 'Agotados (0 g)',
+                      icon: Icons.remove_circle_outline,
+                    ),
+                    SilmDropdownOption<String>(
+                      value: 'OPTIMO',
+                      label: 'Stock óptimo (> 20%)',
+                      icon: Icons.check_circle_outline,
+                    ),
+                  ],
+                  onSelected: (v) {
+                    setState(() {
+                      inventoryStockFilter = v;
+                      selectedInventory.clear();
+                      selectedInventory
+                          .addAll(_filteredInventory.map((i) => i.id));
+                    });
+                  },
+                ),
               ],
+            ],
+          ),
+
+          const SizedBox(height: 16),
+          Divider(height: 1, thickness: 1, color: AnalyticsPalette.border),
+
+          // Lista / Tabla limpia
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= 680;
+                if (tab == 0) {
+                  if (prints.isEmpty) {
+                    return _emptyState(
+                        'No hay impresiones en este periodo o filtro');
+                  }
+                  return Column(
+                    children: [
+                      if (isWide) _printsTableHeader(),
+                      Expanded(
+                        child: ListView.separated(
+                          padding: const EdgeInsets.only(top: 4),
+                          itemCount: prints.length,
+                          separatorBuilder: (_, __) => Divider(
+                            height: 1,
+                            color:
+                                AnalyticsPalette.border.withValues(alpha: 0.7),
+                          ),
+                          itemBuilder: (_, index) {
+                            final r = prints[index];
+                            final checked = selectedPrint.contains(r.id);
+                            return _printTableRow(r, checked, isWide);
+                          },
+                        ),
+                      ),
+                    ],
+                  );
+                } else {
+                  if (inventoryList.isEmpty) {
+                    return _emptyState('No hay materiales en este filtro');
+                  }
+                  return Column(
+                    children: [
+                      if (isWide) _inventoryTableHeader(),
+                      Expanded(
+                        child: ListView.separated(
+                          padding: const EdgeInsets.only(top: 4),
+                          itemCount: inventoryList.length,
+                          separatorBuilder: (_, __) => Divider(
+                            height: 1,
+                            color:
+                                AnalyticsPalette.border.withValues(alpha: 0.7),
+                          ),
+                          itemBuilder: (_, index) {
+                            final item = inventoryList[index];
+                            final checked = selectedInventory.contains(item.id);
+                            return _inventoryTableRow(item, checked, isWide);
+                          },
+                        ),
+                      ),
+                    ],
+                  );
+                }
+              },
             ),
           ),
         ],
@@ -11021,18 +11420,40 @@ class _ExportState extends State<ExportScreen> {
     );
   }
 
+  Widget _exportCheckbox(bool checked) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: checked ? AnalyticsPalette.accent : Colors.transparent,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(
+          color: checked
+              ? AnalyticsPalette.accent
+              : AnalyticsPalette.textSecondary.withValues(alpha: 0.45),
+          width: 1.5,
+        ),
+      ),
+      child: checked
+          ? const Icon(Icons.check_rounded, size: 13, color: Colors.white)
+          : null,
+    );
+  }
+
   Widget _kpiChip(IconData icon, String text, {Color? color}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: color ?? textSecondary),
+        Icon(icon, size: 14, color: color ?? AnalyticsPalette.textSecondary),
         const SizedBox(width: 5),
         Text(
           text,
           style: TextStyle(
-            color: color ?? textPrimary,
-            fontSize: 11,
+            color: color ?? AnalyticsPalette.textPrimary,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
+            fontFamily: 'Inter',
           ),
         ),
       ],
@@ -11044,11 +11465,25 @@ class _ExportState extends State<ExportScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.inbox_outlined, size: 32, color: textMuted),
-          const SizedBox(height: 8),
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: AnalyticsPalette.accentLight,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(Icons.inbox_outlined,
+                size: 22, color: AnalyticsPalette.accent),
+          ),
+          const SizedBox(height: 12),
           Text(
             message,
-            style: TextStyle(color: textSecondary, fontSize: 13),
+            style: TextStyle(
+              color: AnalyticsPalette.textSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              fontFamily: 'Inter',
+            ),
           ),
         ],
       ),
@@ -11056,71 +11491,35 @@ class _ExportState extends State<ExportScreen> {
   }
 
   Widget _printsTableHeader() {
+    final headerStyle = TextStyle(
+      color: AnalyticsPalette.textSecondary,
+      fontSize: 10.5,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.7,
+      fontFamily: 'Inter',
+    );
     return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: surfaceElevated,
-        border: Border(bottom: BorderSide(color: borderSubtle)),
+        border: Border(bottom: BorderSide(color: AnalyticsPalette.border)),
       ),
       child: Row(
         children: [
-          const SizedBox(width: 28),
-          SizedBox(
-            width: 80,
-            child: Text('FECHA',
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
-          ),
+          const SizedBox(width: 30),
+          SizedBox(width: 82, child: Text('FECHA', style: headerStyle)),
           Expanded(
-            flex: 3,
-            child: Text('PIEZA / PROYECTO',
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
-          ),
-          SizedBox(
-            width: 110,
-            child: Text('CATEGORÍA',
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
-          ),
+              flex: 3, child: Text('PIEZA / PROYECTO', style: headerStyle)),
+          SizedBox(width: 112, child: Text('CATEGORÍA', style: headerStyle)),
           Expanded(
-            flex: 3,
-            child: Text('MATERIAL Y COLOR',
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
+              flex: 3, child: Text('MATERIAL Y COLOR', style: headerStyle)),
+          SizedBox(
+            width: 52,
+            child: Text('CANT.', textAlign: TextAlign.center, style: headerStyle),
           ),
           SizedBox(
-            width: 50,
-            child: Text('CANT.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
-          ),
-          SizedBox(
-            width: 90,
-            child: Text('TOTAL (g)',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
+            width: 88,
+            child: Text('TOTAL (g)', textAlign: TextAlign.right, style: headerStyle),
           ),
         ],
       ),
@@ -11139,24 +11538,30 @@ class _ExportState extends State<ExportScreen> {
           selectedPrint.add(r.id);
         }
       }),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        color:
-            checked ? accentPetrol.withValues(alpha: 0.06) : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+        decoration: BoxDecoration(
+          color: checked
+              ? AnalyticsPalette.accentLight.withValues(alpha: 0.45)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
         child: isWide
             ? Row(
                 children: [
-                  Icon(
-                    checked ? Icons.check_box : Icons.check_box_outline_blank,
-                    size: 16,
-                    color: checked ? accentPetrol : textSecondary,
-                  ),
+                  _exportCheckbox(checked),
                   const SizedBox(width: 12),
                   SizedBox(
-                    width: 80,
+                    width: 82,
                     child: Text(
                       dateText(r.date, short: true),
-                      style: TextStyle(color: textSecondary, fontSize: 11),
+                      style: TextStyle(
+                        color: AnalyticsPalette.textSecondary,
+                        fontSize: 12,
+                        fontFamily: 'Inter',
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   Expanded(
@@ -11164,29 +11569,34 @@ class _ExportState extends State<ExportScreen> {
                     child: Text(
                       title,
                       style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 12,
+                        color: AnalyticsPalette.textPrimary,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
+                        fontFamily: 'Inter',
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   SizedBox(
-                    width: 110,
+                    width: 112,
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                            horizontal: 8, vertical: 2.5),
                         decoration: BoxDecoration(
-                          color: surfaceElevated,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: borderSubtle),
+                          color: AnalyticsPalette.track,
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           r.figureCategory.toUpperCase(),
-                          style: TextStyle(color: textSecondary, fontSize: 9),
+                          style: TextStyle(
+                            color: AnalyticsPalette.textSecondary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'Inter',
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -11196,7 +11606,7 @@ class _ExportState extends State<ExportScreen> {
                   Expanded(
                     flex: 3,
                     child: Wrap(
-                      spacing: 6,
+                      spacing: 8,
                       runSpacing: 2,
                       children: r.materials.map((m) {
                         final colorObj = findVoxelColor(value: m.color);
@@ -11208,12 +11618,15 @@ class _ExportState extends State<ExportScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             colorSwatchCircle(colorObj.color,
-                                size: 8, isTransparent: colorObj.isTransparent),
-                            const SizedBox(width: 4),
+                                size: 9, isTransparent: colorObj.isTransparent),
+                            const SizedBox(width: 5),
                             Text(
                               '${m.type} $colName',
-                              style:
-                                  TextStyle(color: textSecondary, fontSize: 11),
+                              style: TextStyle(
+                                color: AnalyticsPalette.textSecondary,
+                                fontSize: 12,
+                                fontFamily: 'Inter',
+                              ),
                             ),
                           ],
                         );
@@ -11221,26 +11634,32 @@ class _ExportState extends State<ExportScreen> {
                     ),
                   ),
                   SizedBox(
-                    width: 50,
+                    width: 52,
                     child: Text(
                       '×${r.cantidad}',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: r.cantidad > 1 ? accentAmber : textPrimary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        color: r.cantidad > 1
+                            ? AnalyticsPalette.accentDark
+                            : AnalyticsPalette.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: 'Inter',
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
                   SizedBox(
-                    width: 90,
+                    width: 88,
                     child: Text(
                       '${r.totalGrams.toStringAsFixed(1)} g',
                       textAlign: TextAlign.right,
                       style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        color: AnalyticsPalette.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: 'Inter',
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
@@ -11248,12 +11667,8 @@ class _ExportState extends State<ExportScreen> {
               )
             : Row(
                 children: [
-                  Icon(
-                    checked ? Icons.check_box : Icons.check_box_outline_blank,
-                    size: 16,
-                    color: checked ? accentPetrol : textSecondary,
-                  ),
-                  const SizedBox(width: 10),
+                  _exportCheckbox(checked),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -11261,9 +11676,10 @@ class _ExportState extends State<ExportScreen> {
                         Text(
                           title,
                           style: TextStyle(
-                            color: textPrimary,
-                            fontSize: 12,
+                            color: AnalyticsPalette.textPrimary,
+                            fontSize: 13,
                             fontWeight: FontWeight.w600,
+                            fontFamily: 'Inter',
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -11271,7 +11687,11 @@ class _ExportState extends State<ExportScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '${dateText(r.date, short: true)} · ${r.materials.map((m) => m.type).join(', ')}',
-                          style: TextStyle(color: textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: AnalyticsPalette.textSecondary,
+                            fontSize: 11.5,
+                            fontFamily: 'Inter',
+                          ),
                         ),
                       ],
                     ),
@@ -11279,9 +11699,11 @@ class _ExportState extends State<ExportScreen> {
                   Text(
                     '×${r.cantidad} · ${r.totalGrams.toStringAsFixed(1)} g',
                     style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                      color: AnalyticsPalette.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      fontFamily: 'Inter',
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -11291,62 +11713,34 @@ class _ExportState extends State<ExportScreen> {
   }
 
   Widget _inventoryTableHeader() {
+    final headerStyle = TextStyle(
+      color: AnalyticsPalette.textSecondary,
+      fontSize: 10.5,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.7,
+      fontFamily: 'Inter',
+    );
     return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: surfaceElevated,
-        border: Border(bottom: BorderSide(color: borderSubtle)),
+        border: Border(bottom: BorderSide(color: AnalyticsPalette.border)),
       ),
       child: Row(
         children: [
-          const SizedBox(width: 28),
+          const SizedBox(width: 30),
           Expanded(
-            flex: 3,
-            child: Text('MATERIAL Y COLOR',
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
-          ),
-          Expanded(
-            flex: 2,
-            child: Text('MARCA / TIPO',
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
+              flex: 3, child: Text('MATERIAL Y COLOR', style: headerStyle)),
+          Expanded(flex: 2, child: Text('MARCA / TIPO', style: headerStyle)),
+          SizedBox(
+              width: 150, child: Text('STOCK ACTUAL', style: headerStyle)),
+          SizedBox(
+            width: 86,
+            child: Text('INICIAL', textAlign: TextAlign.right, style: headerStyle),
           ),
           SizedBox(
-            width: 150,
-            child: Text('STOCK ACTUAL',
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
-          ),
-          SizedBox(
-            width: 90,
-            child: Text('INICIAL',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
-          ),
-          SizedBox(
-            width: 90,
-            child: Text('ESTADO',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
+            width: 84,
+            child: Text('ESTADO', textAlign: TextAlign.right, style: headerStyle),
           ),
         ],
       ),
@@ -11367,18 +11761,19 @@ class _ExportState extends State<ExportScreen> {
           selectedInventory.add(item.id);
         }
       }),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        color:
-            checked ? accentPetrol.withValues(alpha: 0.06) : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+        decoration: BoxDecoration(
+          color: checked
+              ? AnalyticsPalette.accentLight.withValues(alpha: 0.45)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
         child: isWide
             ? Row(
                 children: [
-                  Icon(
-                    checked ? Icons.check_box : Icons.check_box_outline_blank,
-                    size: 16,
-                    color: checked ? accentPetrol : textSecondary,
-                  ),
+                  _exportCheckbox(checked),
                   const SizedBox(width: 12),
                   Expanded(
                     flex: 3,
@@ -11390,9 +11785,10 @@ class _ExportState extends State<ExportScreen> {
                           child: Text(
                             '${item.material} - ${item.color}',
                             style: TextStyle(
-                              color: textPrimary,
-                              fontSize: 12,
+                              color: AnalyticsPalette.textPrimary,
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
+                              fontFamily: 'Inter',
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -11405,7 +11801,11 @@ class _ExportState extends State<ExportScreen> {
                     flex: 2,
                     child: Text(
                       item.brand.isNotEmpty ? item.brand : 'Genérica',
-                      style: TextStyle(color: textSecondary, fontSize: 11),
+                      style: TextStyle(
+                        color: AnalyticsPalette.textSecondary,
+                        fontSize: 12,
+                        fontFamily: 'Inter',
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -11422,33 +11822,48 @@ class _ExportState extends State<ExportScreen> {
                             Text(
                               '${item.stockActual.toInt()} ${item.stockUnit}',
                               style: TextStyle(
-                                color: isLow ? semanticDanger : textPrimary,
-                                fontSize: 11,
+                                color: isLow
+                                    ? AnalyticsPalette.redText
+                                    : AnalyticsPalette.textPrimary,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
+                                fontFamily: 'Inter',
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
                               ),
                             ),
                             Text(
                               '${(ratio * 100).toInt()}%',
-                              style: TextStyle(color: textMuted, fontSize: 10),
+                              style: TextStyle(
+                                color: AnalyticsPalette.textSecondary,
+                                fontSize: 11,
+                                fontFamily: 'Inter',
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 4),
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(2),
+                          borderRadius: BorderRadius.circular(3),
                           child: item.isConsumable
                               ? LinearProgressIndicator(
                                   value: ratio,
                                   minHeight: 4,
-                                  backgroundColor: surfaceElevated,
+                                  backgroundColor: AnalyticsPalette.track,
                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                    isLow ? semanticDanger : accentPetrol,
+                                    isLow
+                                        ? AnalyticsPalette.redText
+                                        : AnalyticsPalette.accent,
                                   ),
                                 )
                               : _InventoryFilamentProgressBar(
                                   ratio: ratio,
                                   fillColor: parseHex(item.colorHex),
-                                  backgroundColor: surfaceElevated,
+                                  backgroundColor: AnalyticsPalette.track,
                                   height: 4,
                                   itemId: item.id,
                                 ),
@@ -11457,32 +11872,40 @@ class _ExportState extends State<ExportScreen> {
                     ),
                   ),
                   SizedBox(
-                    width: 90,
+                    width: 86,
                     child: Text(
                       '${item.stockInicial.toInt()} ${item.stockUnit}',
                       textAlign: TextAlign.right,
-                      style: TextStyle(color: textSecondary, fontSize: 11),
+                      style: TextStyle(
+                        color: AnalyticsPalette.textSecondary,
+                        fontSize: 12,
+                        fontFamily: 'Inter',
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   SizedBox(
-                    width: 90,
+                    width: 84,
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: isLow
-                              ? semanticDanger.withValues(alpha: 0.15)
-                              : semanticSuccess.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(4),
+                              ? AnalyticsPalette.redBg
+                              : AnalyticsPalette.greenBg,
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           isLow ? 'BAJO' : 'OK',
                           style: TextStyle(
-                            color: isLow ? semanticDanger : semanticSuccess,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
+                            color: isLow
+                                ? AnalyticsPalette.redText
+                                : AnalyticsPalette.greenText,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'Inter',
                           ),
                         ),
                       ),
@@ -11492,27 +11915,24 @@ class _ExportState extends State<ExportScreen> {
               )
             : Row(
                 children: [
-                  Icon(
-                    checked ? Icons.check_box : Icons.check_box_outline_blank,
-                    size: 16,
-                    color: checked ? accentPetrol : textSecondary,
-                  ),
-                  const SizedBox(width: 10),
+                  _exportCheckbox(checked),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            colorSwatchCircle(parseHex(item.colorHex), size: 8),
+                            colorSwatchCircle(parseHex(item.colorHex), size: 9),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 '${item.material} - ${item.color}',
                                 style: TextStyle(
-                                  color: textPrimary,
-                                  fontSize: 12,
+                                  color: AnalyticsPalette.textPrimary,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
+                                  fontFamily: 'Inter',
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -11523,7 +11943,11 @@ class _ExportState extends State<ExportScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '${item.brand} · ${item.stockActual.toInt()} ${item.stockUnit} de ${item.stockInicial.toInt()} ${item.stockUnit}',
-                          style: TextStyle(color: textMuted, fontSize: 10),
+                          style: TextStyle(
+                            color: AnalyticsPalette.textSecondary,
+                            fontSize: 11.5,
+                            fontFamily: 'Inter',
+                          ),
                         ),
                       ],
                     ),
@@ -11534,41 +11958,84 @@ class _ExportState extends State<ExportScreen> {
     );
   }
 
-  Widget _tabButton(String title, int targetTab, IconData icon) {
+  Widget _tabButton(String title, int targetTab, IconData icon,
+      {String? subtitle}) {
     final active = tab == targetTab;
-    return InkWell(
-      onTap: () => setState(() {
-        tab = targetTab;
-        searchQuery = '';
-        _searchCtrl.clear();
-      }),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: active ? surfaceElevated : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          border: active ? Border.all(color: borderSubtle) : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 15,
-              color: active ? accentPetrol : textSecondary,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: TextStyle(
-                color: active ? textPrimary : textSecondary,
-                fontSize: 11,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                letterSpacing: 0.6,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() {
+          tab = targetTab;
+          searchQuery = '';
+          _searchCtrl.clear();
+        }),
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color:
+                active ? AnalyticsPalette.accentLight : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color:
+                      active ? AnalyticsPalette.accent : AnalyticsPalette.track,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  icon,
+                  size: 16,
+                  color: active ? Colors.white : AnalyticsPalette.textSecondary,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AnalyticsPalette.textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: active
+                              ? AnalyticsPalette.accentDark
+                              : AnalyticsPalette.textSecondary,
+                          fontSize: 11,
+                          fontFamily: 'Inter',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: active
+                    ? AnalyticsPalette.accent
+                    : AnalyticsPalette.textSecondary.withValues(alpha: 0.6),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -14531,118 +14998,137 @@ class _ConsumableTemplateScreenState extends State<ConsumableTemplateScreen> {
           widget.itemToEdit == null ? 'NUEVO CONSUMIBLE' : 'EDITAR CONSUMIBLE',
           () => goBack(context),
         ),
-        backgroundColor: bgBase,
-        body: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            formCard(
-              title: widget.itemToEdit == null
-                  ? 'Plantilla de consumible'
-                  : 'Editar consumible',
-              subtitle: widget.itemToEdit == null
-                  ? 'Registra existencias y unidad del insumo.'
-                  : 'Actualiza el nombre, las existencias y la unidad.',
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final nameField = TextField(
-                    key: const ValueKey('consumable_template_name'),
-                    controller: _nameController,
-                    decoration: fieldDecoration(
-                      'Nombre del consumible *',
-                      hint: 'Ej. Boquilla de acero 0.4 mm',
-                    ),
-                  );
-                  final quantityField = TextField(
-                    key: const ValueKey('consumable_template_quantity'),
-                    controller: _quantityController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: fieldDecoration(
-                      'Cantidad *',
-                      hint: 'Ej. 10',
-                    ),
-                  );
-                  final unitField = DropdownButtonFormField<String>(
-                    key: const ValueKey('consumable_template_unit'),
-                    initialValue: _unit,
-                    isExpanded: true,
-                    items: [
-                      ..._units,
-                      if (!_units.contains(_unit)) _unit,
-                    ]
-                        .map((unit) => DropdownMenuItem(
-                              value: unit,
-                              child: Text(unit),
-                            ))
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null) setState(() => _unit = value);
-                    },
-                    decoration: fieldDecoration('Unidad de inventario *'),
-                  );
+        backgroundColor: AnalyticsPalette.background,
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: formCard(
+                title: widget.itemToEdit == null
+                    ? 'Plantilla de consumible'
+                    : 'Editar consumible',
+                subtitle: widget.itemToEdit == null
+                    ? 'Registra existencias y unidad del insumo.'
+                    : 'Actualiza el nombre, las existencias y la unidad.',
+                icon: Icons.build_circle_outlined,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final nameField = TextField(
+                      key: const ValueKey('consumable_template_name'),
+                      controller: _nameController,
+                      decoration: fieldDecoration(
+                        'Nombre del consumible *',
+                        hint: 'Ej. Boquilla de acero 0.4 mm',
+                      ),
+                    );
+                    final quantityField = TextField(
+                      key: const ValueKey('consumable_template_quantity'),
+                      controller: _quantityController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: fieldDecoration(
+                        'Cantidad *',
+                        hint: 'Ej. 10',
+                      ),
+                    );
+                    final unitField = DropdownButtonFormField<String>(
+                      key: const ValueKey('consumable_template_unit'),
+                      initialValue: _unit,
+                      isExpanded: true,
+                      items: [
+                        ..._units,
+                        if (!_units.contains(_unit)) _unit,
+                      ]
+                          .map((unit) => DropdownMenuItem(
+                                value: unit,
+                                child: Text(unit),
+                              ))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) setState(() => _unit = value);
+                      },
+                      decoration: fieldDecoration('Unidad de inventario *'),
+                    );
 
-                  return Column(
-                    children: [
-                      if (constraints.maxWidth >= 900)
-                        Row(
-                          children: [
-                            Expanded(flex: 5, child: nameField),
-                            const SizedBox(width: 16),
-                            Expanded(flex: 2, child: quantityField),
-                            const SizedBox(width: 16),
-                            Expanded(flex: 3, child: unitField),
-                          ],
-                        )
-                      else ...[
-                        nameField,
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(child: quantityField),
-                            const SizedBox(width: 14),
-                            Expanded(child: unitField),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 72),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: ElevatedButton.icon(
-                          key: const ValueKey('save_consumable_template'),
-                          onPressed: _saving ? null : _save,
-                          icon: _saving
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.save_outlined, size: 17),
-                          label: Text(
-                            _saving
-                                ? 'Guardando...'
-                                : widget.itemToEdit == null
-                                    ? 'Guardar consumible'
-                                    : 'Guardar cambios',
+                    return Column(
+                      children: [
+                        if (constraints.maxWidth >= 700)
+                          Row(
+                            children: [
+                              Expanded(flex: 5, child: nameField),
+                              const SizedBox(width: 16),
+                              Expanded(flex: 2, child: quantityField),
+                              const SizedBox(width: 16),
+                              Expanded(flex: 3, child: unitField),
+                            ],
+                          )
+                        else ...[
+                          nameField,
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(child: quantityField),
+                              const SizedBox(width: 14),
+                              Expanded(child: unitField),
+                            ],
                           ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: accentPetrol,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 13,
+                        ],
+                        const SizedBox(height: 22),
+                        Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AnalyticsPalette.border),
+                        const SizedBox(height: 18),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: SizedBox(
+                            height: 42,
+                            child: FilledButton.icon(
+                              key: const ValueKey('save_consumable_template'),
+                              onPressed: _saving ? null : _save,
+                              icon: _saving
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.save_outlined, size: 17),
+                              label: Text(
+                                _saving
+                                    ? 'Guardando...'
+                                    : widget.itemToEdit == null
+                                        ? 'Guardar consumible'
+                                        : 'Guardar cambios',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AnalyticsPalette.accent,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 20),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  );
-                },
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
-          ],
+          ),
         ),
       );
 }
@@ -14807,14 +15293,15 @@ class _AddProductState extends State<AddProductScreen> {
         isEditing ? 'EDITAR CARRETE' : 'AGREGAR CARRETE / MATERIAL',
         () => goBack(context),
       ),
-      backgroundColor: bgBase,
+      backgroundColor: AnalyticsPalette.background,
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(24, 10, 24, 32),
         children: [
           // 1. IDENTIFICACIÓN DEL MATERIAL
-          formCard(
-            title: '1. Identificación del Material',
-            subtitle: 'Marca, polímero y acabado del carrete',
+                formCard(
+                  title: '1. Identificación del Material',
+                  subtitle: 'Marca, polímero y acabado del carrete',
+                  icon: Icons.label_outlined,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final fieldWidth =
@@ -14982,6 +15469,7 @@ class _AddProductState extends State<AddProductScreen> {
           formCard(
             title: '2. Color del Filamento',
             subtitle: 'Selecciona el tono de la paleta y nombra el color',
+            icon: Icons.palette_outlined,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -15098,6 +15586,7 @@ class _AddProductState extends State<AddProductScreen> {
           formCard(
             title: '3. Capacidad y Pesaje',
             subtitle: 'Gramos netos del carrete y tara para báscula de taller',
+            icon: Icons.scale_outlined,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -15283,6 +15772,7 @@ class _AddProductState extends State<AddProductScreen> {
             title: 'Ubicación y Estado en Taller',
             subtitle:
                 'Ubicación física en laboratorio y si el carrete está sellado o en uso',
+            icon: Icons.place_outlined,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -15450,6 +15940,7 @@ class _AddProductState extends State<AddProductScreen> {
           formCard(
             title: 'Comentarios y observaciones',
             subtitle: 'Notas adicionales sobre la procedencia o condición',
+            icon: Icons.notes_rounded,
             child: TextField(
               key: const ValueKey('inventory_comments_field'),
               controller: notesText,
@@ -15458,35 +15949,29 @@ class _AddProductState extends State<AddProductScreen> {
               keyboardType: TextInputType.multiline,
               textCapitalization: TextCapitalization.sentences,
               style: TextStyle(color: textPrimary, fontSize: 13),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: surfaceElevated,
-                contentPadding: const EdgeInsets.all(14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: borderSubtle),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: borderSubtle),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: accentPetrol, width: 1.5),
-                ),
+              decoration: fieldDecoration(
+                '',
+                hint: 'Observaciones sobre proveedor, humedad, estado...',
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
 
           // Botón de Guardar
-          techButton(
-            isEditing
-                ? 'ACTUALIZAR FICHA DE CARRETE'
-                : 'GUARDAR CARRETE EN INVENTARIO',
-            _save,
-            icon: Icons.save_outlined,
-            height: 48,
+          Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: 280,
+              child: techButton(
+                isEditing
+                    ? 'ACTUALIZAR FICHA DE CARRETE'
+                    : 'GUARDAR CARRETE EN INVENTARIO',
+                _save,
+                icon: Icons.save_outlined,
+                color: AnalyticsPalette.accent,
+                height: 46,
+              ),
+            ),
           ),
         ],
       ),

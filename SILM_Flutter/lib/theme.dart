@@ -280,109 +280,140 @@ InputDecoration fieldDecoration(
   String? hint,
   Widget? prefix,
   Widget? suffix,
-}) =>
-    InputDecoration(
-      labelText: label.isEmpty ? null : label,
-      hintText: hint,
-      prefixIcon: prefix,
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: surfaceElevated,
-      labelStyle: TextStyle(
-        color: textSecondary,
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-      ),
-      floatingLabelStyle: const TextStyle(
-        color: accentPetrol,
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-      ),
-      hintStyle: TextStyle(color: textMuted, fontSize: 13),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: borderSubtle),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: borderSubtle),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: accentPetrol, width: 1.5),
-      ),
-    );
+}) {
+  final fill = _isDarkMode ? surfaceElevated : const Color(0xFFF7F8FA);
+  final enabledColor = _isDarkMode ? borderSubtle : const Color(0xFFE2E6EE);
+  final focusColor =
+      _isDarkMode ? const Color(0xFF4F75FF) : const Color(0xFF2F5BEA);
+  return InputDecoration(
+    labelText: label.isEmpty ? null : label,
+    hintText: hint,
+    prefixIcon: prefix,
+    suffixIcon: suffix,
+    filled: true,
+    fillColor: fill,
+    labelStyle: TextStyle(
+      color: textSecondary,
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      fontFamilyFallback: const ['Inter', 'sans-serif'],
+    ),
+    floatingLabelStyle: TextStyle(
+      color: focusColor,
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      fontFamilyFallback: const ['Inter', 'sans-serif'],
+    ),
+    hintStyle: TextStyle(
+      color: textMuted,
+      fontSize: 13,
+      fontFamilyFallback: const ['Inter', 'sans-serif'],
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: enabledColor),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: enabledColor),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: focusColor, width: 1.5),
+    ),
+  );
+}
 
 Widget formCard({
   required String title,
   required Widget child,
   String? subtitle,
   Widget? trailing,
-}) =>
-    Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color:
-              _isDarkMode ? Colors.white.withValues(alpha: 0.08) : borderSubtle,
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDarkMode ? 0.35 : 0.04),
-            blurRadius: 18,
-            offset: const Offset(0, 4),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isDarkMode ? 0.2 : 0.015),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+  IconData? icon,
+  Color? iconColor,
+}) {
+  final cardBg = _isDarkMode ? surfaceCard : const Color(0xFFFFFFFF);
+  final cardBorder = _isDarkMode ? borderSubtle : const Color(0xFFE6E8EE);
+  final accent = iconColor ??
+      (_isDarkMode ? const Color(0xFF4F75FF) : const Color(0xFF2F5BEA));
+  final accentBg =
+      _isDarkMode ? const Color(0xFF1E2540) : const Color(0xFFEEF2FF);
+
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+    decoration: BoxDecoration(
+      color: cardBg,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: cardBorder, width: 1),
+      boxShadow: _isDarkMode
+          ? const []
+          : const [
+              BoxShadow(
+                color: Color.fromRGBO(16, 24, 40, 0.04),
+                blurRadius: 2,
+                offset: Offset(0, 1),
+              ),
+            ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: accentBg,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, size: 18, color: accent),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title.toUpperCase(),
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11.5,
+                      letterSpacing: 0.8,
+                      fontFamilyFallback: const ['Inter', 'sans-serif'],
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
                     Text(
-                      title.toUpperCase(),
+                      subtitle,
                       style: TextStyle(
                         color: textSecondary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                        letterSpacing: 1.1,
+                        fontSize: 12,
+                        fontFamilyFallback: const ['Inter', 'sans-serif'],
                       ),
                     ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          color: textMuted,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-              if (trailing != null) trailing,
-            ],
-          ),
-          const SizedBox(height: 14),
-          child,
-        ],
-      ),
-    );
+            ),
+            if (trailing != null) trailing,
+          ],
+        ),
+        const SizedBox(height: 14),
+        Divider(height: 1, thickness: 1, color: cardBorder),
+        const SizedBox(height: 18),
+        child,
+      ],
+    ),
+  );
+}
 
 class SidebarToggleIcon extends StatelessWidget {
   final Color? color;

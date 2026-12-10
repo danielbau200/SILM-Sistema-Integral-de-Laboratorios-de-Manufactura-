@@ -3139,18 +3139,22 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
                       label: const Text(
                         'Agregar a la tabla',
                         style: TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 13),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          fontFamily: 'Inter',
+                        ),
                       ),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        backgroundColor: const Color(0xFF0071E3),
+                        backgroundColor: Theme.of(context).brightness ==
+                                Brightness.dark
+                            ? const Color(0xFF4F75FF)
+                            : const Color(0xFF2F5BEA),
                         foregroundColor: Colors.white,
-                        elevation: 1,
-                        shadowColor:
-                            const Color(0xFF0071E3).withValues(alpha: 0.35),
+                        elevation: 0,
                       ),
                     ),
                   ),
@@ -3173,21 +3177,24 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final borderColor =
-        isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE5E7EB);
+        isDark ? const Color(0xFF24262E) : const Color(0xFFE2E6EE);
+    final focusColor =
+        isDark ? const Color(0xFF4F75FF) : const Color(0xFF2F5BEA);
 
     return InputDecoration(
       hintText: hintText,
       hintStyle: TextStyle(
         color: isDark ? const Color(0xFF757D8A) : const Color(0xFF9CA3AF),
         fontSize: 13,
+        fontFamily: 'Inter',
       ),
       suffixIcon: suffixIcon,
       isDense: true,
       filled: true,
       fillColor: customFill ??
-          (isDark ? const Color(0xFF20242D) : const Color(0xFFF5F6F9)),
+          (isDark ? const Color(0xFF20242D) : const Color(0xFFF7F8FA)),
       contentPadding: contentPadding ??
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: borderColor, width: 1),
@@ -3198,7 +3205,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.8),
+        borderSide: BorderSide(color: focusColor, width: 1.5),
       ),
     );
   }

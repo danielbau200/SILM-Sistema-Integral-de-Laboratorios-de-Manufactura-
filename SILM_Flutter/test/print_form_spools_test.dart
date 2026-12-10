@@ -91,6 +91,7 @@ void main() {
       );
       expect(dropdownFinder, findsOneWidget);
       await tester.ensureVisible(dropdownFinder);
+      await tester.pumpAndSettle();
       await tester.tap(dropdownFinder);
       await tester.pumpAndSettle();
 
