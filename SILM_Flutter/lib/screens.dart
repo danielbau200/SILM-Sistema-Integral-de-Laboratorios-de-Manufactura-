@@ -426,30 +426,35 @@ class _SidebarItemWidgetState extends State<_SidebarItemWidget> {
   @override
   Widget build(BuildContext context) {
     final hoverBg = widget.isDarkMode
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.05);
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.045);
 
-    final selectedBg = widget.primaryColor.withValues(alpha: 0.14);
+    final selectedBg = widget.isDarkMode
+        ? widget.primaryColor.withValues(alpha: 0.18)
+        : widget.primaryColor.withValues(alpha: 0.11);
 
     final bgColor = widget.selected
         ? selectedBg
         : (_isHovered ? hoverBg : Colors.transparent);
 
-    final iconColor = widget.selected
+    final iconBg = widget.selected
         ? widget.primaryColor
+        : (widget.isDarkMode
+            ? Colors.white.withValues(alpha: _isHovered ? 0.10 : 0.06)
+            : Colors.black.withValues(alpha: _isHovered ? 0.07 : 0.04));
+
+    final iconColor = widget.selected
+        ? Colors.white
         : (_isHovered ? widget.textPrimary : widget.textSecondary);
 
-    final textColor =
-        widget.selected ? widget.primaryColor : widget.textPrimary;
-
-    final chevronColor = widget.selected
-        ? widget.primaryColor
+    final textColor = widget.selected
+        ? (widget.isDarkMode ? Colors.white : const Color(0xFF0F172A))
         : (_isHovered
-            ? widget.textPrimary.withValues(alpha: 0.8)
-            : widget.textSecondary.withValues(alpha: 0.45));
+            ? widget.textPrimary
+            : widget.textPrimary.withValues(alpha: 0.85));
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1.5),
       child: MouseRegion(
         onEnter: (_) => setState(() => _isHovered = true),
         onExit: (_) => setState(() => _isHovered = false),
@@ -458,21 +463,31 @@ class _SidebarItemWidgetState extends State<_SidebarItemWidget> {
           onTap: widget.onTap,
           behavior: HitTestBehavior.opaque,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeInOut,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6.5),
             decoration: BoxDecoration(
               color: bgColor,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(9),
             ),
             child: Row(
               children: [
-                Icon(
-                  widget.icon,
-                  size: 19,
-                  color: iconColor,
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  curve: Curves.easeOutCubic,
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: iconBg,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Icon(
+                    widget.icon,
+                    size: 15.5,
+                    color: iconColor,
+                  ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     widget.title,
@@ -480,18 +495,13 @@ class _SidebarItemWidgetState extends State<_SidebarItemWidget> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: textColor,
-                      fontSize: 13,
+                      fontSize: 12.8,
                       fontWeight:
-                          widget.selected ? FontWeight.w700 : FontWeight.w500,
-                      letterSpacing: 0.1,
+                          widget.selected ? FontWeight.w600 : FontWeight.w500,
+                      letterSpacing: -0.15,
                       fontFamily: '-apple-system',
                     ),
                   ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: chevronColor,
                 ),
               ],
             ),
@@ -530,9 +540,14 @@ class _SidebarUserButtonState extends State<_SidebarUserButton> {
   @override
   Widget build(BuildContext context) {
     final isHighlighted = _isHovered || widget.isMenuOpen;
-    final hoverBg = widget.isDarkMode
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.06);
+    final cardBg = widget.isDarkMode
+        ? (isHighlighted
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.04))
+        : (isHighlighted ? Colors.white : Colors.white.withValues(alpha: 0.72));
+    final cardBorder = widget.isDarkMode
+        ? Colors.white.withValues(alpha: isHighlighted ? 0.14 : 0.07)
+        : Colors.black.withValues(alpha: isHighlighted ? 0.10 : 0.06);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -542,12 +557,22 @@ class _SidebarUserButtonState extends State<_SidebarUserButton> {
         onTap: widget.onTap,
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7.5),
           decoration: BoxDecoration(
-            color: isHighlighted ? hoverBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            color: cardBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: cardBorder, width: 0.8),
+            boxShadow: !widget.isDarkMode && isHighlighted
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             children: [
@@ -555,41 +580,64 @@ class _SidebarUserButtonState extends State<_SidebarUserButton> {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: widget.isDarkMode
-                      ? const Color(0xFF222226)
-                      : const Color(0xFFE2E6EC),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      accentPetrol,
+                      accentPetrol.withValues(alpha: 0.78),
+                    ],
+                  ),
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: Text(
-                    widget.userName.substring(0, 1).toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: widget.textPrimary,
+                    widget.userName.isNotEmpty
+                        ? widget.userName.substring(0, 1).toUpperCase()
+                        : 'U',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
                       fontFamily: '-apple-system',
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 9),
               Expanded(
-                child: Text(
-                  widget.userName,
-                  style: TextStyle(
-                    color: widget.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.1,
-                    fontFamily: '-apple-system',
-                  ),
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.userName,
+                      style: TextStyle(
+                        color: widget.textPrimary,
+                        fontSize: 12.2,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.15,
+                        fontFamily: '-apple-system',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      'Perfil y plantillas',
+                      style: TextStyle(
+                        color: widget.textSecondary.withValues(alpha: 0.75),
+                        fontSize: 10.2,
+                        fontWeight: FontWeight.w500,
+                        fontFamily: '-apple-system',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
               Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 18,
-                color: widget.textSecondary.withValues(alpha: 0.8),
+                Icons.unfold_more_rounded,
+                size: 16,
+                color: widget.textSecondary.withValues(alpha: 0.75),
               ),
             ],
           ),
@@ -807,27 +855,54 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Widget _buildSidebarSectionLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 14, 10, 5),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: textMuted.withValues(alpha: 0.85),
+          fontSize: 9.8,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.75,
+          fontFamily: '-apple-system',
+        ),
+      ),
+    );
+  }
+
   Widget _buildSidebar(BuildContext context) {
+    final sidebarBg =
+        isVoxelDarkMode ? const Color(0xFF17191E) : const Color(0xFFF3F5F8);
+    final hairline = isVoxelDarkMode
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.07);
+
     return Container(
-      color: surfaceCard,
+      decoration: BoxDecoration(
+        color: sidebarBg,
+        border: Border(right: BorderSide(color: hairline, width: 1)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header del Menú - alineado exactamente con la coordenada y dimensiones del AppBar (56px)
+          // Header macOS minimalista alineado con el AppBar (56px)
           Container(
             height: kToolbarHeight,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
             decoration: BoxDecoration(
-              color: surfaceCard,
-              border: Border(bottom: BorderSide(color: borderSubtle)),
+              border: Border(bottom: BorderSide(color: hairline, width: 1)),
             ),
             child: Row(
               children: [
                 SizedBox(
-                  width: 48,
-                  height: kToolbarHeight,
+                  width: 38,
+                  height: 38,
                   child: IconButton(
-                    hoverColor: surfaceElevated,
+                    padding: EdgeInsets.zero,
+                    hoverColor: isVoxelDarkMode
+                        ? Colors.white.withValues(alpha: 0.07)
+                        : Colors.black.withValues(alpha: 0.05),
                     highlightColor: Colors.transparent,
                     splashColor: Colors.transparent,
                     focusColor: Colors.transparent,
@@ -837,41 +912,47 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: _togglePinned,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
-                    'Menú Principal',
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SILM',
+                        style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                          height: 1.05,
+                          fontFamily: '-apple-system',
+                        ),
+                      ),
+                      Text(
+                        'Laboratorio 3D',
+                        style: TextStyle(
+                          color: textSecondary.withValues(alpha: 0.8),
+                          fontSize: 10.2,
+                          fontWeight: FontWeight.w500,
+                          height: 1.15,
+                          fontFamily: '-apple-system',
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 12),
               ],
             ),
           ),
 
-          // Opciones de navegación
+          // Secciones agrupadas al estilo macOS
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 10, bottom: 8, top: 4),
-                  child: Text(
-                    'MÓDULOS DE GESTIÓN',
-                    style: TextStyle(
-                      color: textSecondary.withValues(alpha: 0.8),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ),
+                _buildSidebarSectionLabel('OPERACIÓN'),
                 _buildSidebarItem(
                   title: 'Registro de Impresiones',
                   icon: Icons.view_in_ar_rounded,
@@ -884,6 +965,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   selected: _activePanel == ActivePanel.inventory,
                   onTap: () => _selectPanel(ActivePanel.inventory),
                 ),
+                _buildSidebarSectionLabel('PLANEACIÓN'),
                 _buildSidebarItem(
                   title: 'Análisis de Producción',
                   icon: Icons.bar_chart_rounded,
@@ -896,48 +978,31 @@ class _HomeScreenState extends State<HomeScreen> {
                   selected: _activePanel == ActivePanel.materialOrder,
                   onTap: () => _selectPanel(ActivePanel.materialOrder),
                 ),
+                _buildSidebarSectionLabel('SALIDA'),
                 _buildSidebarItem(
                   title: 'Exportar',
                   icon: Icons.download_rounded,
                   selected: _activePanel == ActivePanel.export,
                   onTap: () => _selectPanel(ActivePanel.export),
                 ),
-                _buildSidebarItem(
-                  title: 'Plantillas de Oficios',
-                  icon: Icons.description_outlined,
-                  selected: _activePanel == ActivePanel.templates,
-                  onTap: () => _selectPanel(ActivePanel.templates),
-                ),
               ],
             ),
           ),
 
-          // Pie del Menú con Cuenta de Usuario interactiva
-          Divider(color: borderSubtle.withValues(alpha: 0.6), height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _SidebarUserButton(
-                  key: _userMenuKey,
-                  onTap: () => _openUserMenu(context),
-                  userName: _userName,
-                  isMenuOpen: _isUserMenuOpen,
-                  isDarkMode: isVoxelDarkMode,
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'SILM · Control de Taller',
-                  style: TextStyle(
-                    color: textMuted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+          // Pie del Menú con Cuenta de Usuario estilo macOS
+          Container(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: hairline, width: 1)),
+            ),
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+            child: _SidebarUserButton(
+              key: _userMenuKey,
+              onTap: () => _openUserMenu(context),
+              userName: _userName,
+              isMenuOpen: _isUserMenuOpen,
+              isDarkMode: isVoxelDarkMode,
+              textPrimary: textPrimary,
+              textSecondary: textSecondary,
             ),
           ),
         ],
