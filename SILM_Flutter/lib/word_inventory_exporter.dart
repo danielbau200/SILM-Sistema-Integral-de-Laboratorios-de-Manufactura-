@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:archive/archive.dart';
-import 'package:flutter/services.dart';
 import 'institutional_settings.dart';
 import 'models.dart';
+import 'templates/docx_template_service.dart';
+import 'templates/template_models.dart';
 
 class WordInventoryReportConfig {
   final DateTime date;
@@ -13,20 +15,24 @@ class WordInventoryReportConfig {
   final String remitenteRole;
   final String encargadoName;
   final String encargadoRole;
+  final String department;
+  final String lema;
   final String ccp1;
   final String ccp2;
 
   const WordInventoryReportConfig({
     required this.date,
     this.oficioNo = '',
-    this.directorName = 'JUAN DIONISIO CRUZ GUERRERO',
-    this.directorRole = 'Director del Instituto Tecnológico de Ciudad Madero',
-    this.remitenteName = 'Néstor Hilario Torres Campa',
-    this.remitenteRole = 'Auxiliar administrativo',
-    this.encargadoName = 'CÉSAR DAVID RIVERA TOSCANO',
-    this.encargadoRole = 'ENCARGADO DEL DEPTO. DE ING. INDUSTRIAL',
-    this.ccp1 = 'ccp. Archivo',
-    this.ccp2 = 'ccp. Subdirección Académica',
+    this.directorName = TemplateConstants.defaultDirectorName,
+    this.directorRole = TemplateConstants.defaultDirectorRole,
+    this.remitenteName = TemplateConstants.defaultRemitenteName,
+    this.remitenteRole = TemplateConstants.defaultRemitenteRole,
+    this.encargadoName = TemplateConstants.defaultEncargadoName,
+    this.encargadoRole = TemplateConstants.defaultEncargadoRole,
+    this.department = TemplateConstants.defaultDepartment,
+    this.lema = TemplateConstants.defaultLema,
+    this.ccp1 = TemplateConstants.defaultCcp1,
+    this.ccp2 = TemplateConstants.defaultCcp2,
   });
 }
 
@@ -68,14 +74,7 @@ class WordInventoryExporter {
     'diciembre',
   ];
 
-  static String _xmlEscape(String text) {
-    return text
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&apos;');
-  }
+  static String _xmlEscape(String text) => DocxTemplateService.xmlEscape(text);
 
   static String _replaceCellText(String cellXml, String value) {
     var replaced = false;
@@ -225,10 +224,63 @@ class WordInventoryExporter {
     return InstitutionalSettings.instance.getWordTemplateBytes();
   }
 
-  static Future<Uint8List> _loadInventoryTemplateBytes() async {
-    final data =
-        await rootBundle.load(InstitutionalSettings.inventoryWordTemplateAsset);
-    return data.buffer.asUint8List();
+  static Map<String, String> _buildPlaceholderReplacements({
+    required WordInventoryReportConfig config,
+    required String dateStr,
+    required String oficioFinal,
+    required String asuntoFinal,
+  }) {
+    return {
+      '{{FECHA}}': dateStr,
+      '{{OFICIO_NO}}': oficioFinal,
+      '{{ASUNTO}}': asuntoFinal,
+      if (config.directorName.isNotEmpty) '{{DIRECTOR}}': config.directorName,
+      if (config.directorRole.isNotEmpty)
+        '{{DIRECTOR_CARGO}}': config.directorRole,
+      if (config.encargadoName.isNotEmpty)
+        '{{ENCARGADO}}': config.encargadoName,
+      if (config.encargadoRole.isNotEmpty)
+        '{{ENCARGADO_CARGO}}': config.encargadoRole,
+      if (config.remitenteName.isNotEmpty)
+        '{{REMITENTE}}': config.remitenteName,
+      if (config.remitenteRole.isNotEmpty)
+        '{{REMITENTE_CARGO}}': config.remitenteRole,
+      if (config.department.isNotEmpty) '{{DEPARTAMENTO}}': config.department,
+      if (config.lema.isNotEmpty) '{{LEMA}}': config.lema,
+      if (config.ccp1.isNotEmpty) '{{CCP1}}': config.ccp1,
+      if (config.ccp2.isNotEmpty) '{{CCP2}}': config.ccp2,
+    };
+  }
+
+  static Map<String, String> _buildLegacyBodyReplacements(
+      WordInventoryReportConfig config) {
+    return {
+      if (config.directorName.isNotEmpty &&
+          config.directorName != TemplateConstants.defaultDirectorName)
+        TemplateConstants.defaultDirectorName: config.directorName,
+      if (config.encargadoName.isNotEmpty &&
+          config.encargadoName != TemplateConstants.defaultEncargadoName)
+        TemplateConstants.defaultEncargadoName: config.encargadoName,
+      if (config.remitenteName.isNotEmpty &&
+          config.remitenteName != TemplateConstants.defaultRemitenteName)
+        TemplateConstants.defaultRemitenteName: config.remitenteName,
+      if (config.directorRole.isNotEmpty &&
+          config.directorRole != TemplateConstants.defaultDirectorRole)
+        TemplateConstants.defaultDirectorRole: config.directorRole,
+      if (config.encargadoRole.isNotEmpty &&
+          config.encargadoRole != TemplateConstants.defaultEncargadoRole)
+        TemplateConstants.defaultEncargadoRole: config.encargadoRole,
+      if (config.remitenteRole.isNotEmpty &&
+          config.remitenteRole != TemplateConstants.defaultRemitenteRole)
+        TemplateConstants.defaultRemitenteRole: config.remitenteRole,
+      if (config.department.isNotEmpty &&
+          config.department != TemplateConstants.defaultDepartment)
+        TemplateConstants.defaultDepartment: config.department,
+      if (config.ccp1.isNotEmpty && config.ccp1 != TemplateConstants.defaultCcp1)
+        TemplateConstants.defaultCcp1: config.ccp1,
+      if (config.ccp2.isNotEmpty && config.ccp2 != TemplateConstants.defaultCcp2)
+        TemplateConstants.defaultCcp2: config.ccp2,
+    };
   }
 
   static WordInventoryReportRows buildInventoryReportRows(
@@ -358,11 +410,13 @@ class WordInventoryExporter {
           remitenteRole: inst.remitenteRole,
           encargadoName: inst.encargadoName,
           encargadoRole: inst.encargadoRole,
+          department: inst.department,
+          lema: inst.lema,
           ccp1: inst.ccp1,
           ccp2: inst.ccp2,
         );
 
-    final templateBytes = await _loadInventoryTemplateBytes();
+    final templateBytes = await _loadTemplateBytes();
     final archive = ZipDecoder().decodeBytes(templateBytes);
 
     ArchiveFile? docXmlFile;
@@ -379,51 +433,32 @@ class WordInventoryExporter {
 
     var xml = utf8.decode(docXmlFile.content as List<int>);
 
-    // 1. Fecha oficial
+    // 1. Fecha oficial y número de oficio
     final monthName = spanishMonths[reportConfig.date.month - 1];
     final dateStr =
         'Ciudad Madero, Tamaulipas, ${reportConfig.date.day}/$monthName/${reportConfig.date.year}';
     xml = _replaceParagraphText(xml, 'Ciudad Madero, Tamaulipas, ', dateStr) ??
         xml.replaceFirst(RegExp(r'Ciudad Madero, Tamaulipas, [^<]+'), dateStr);
 
-    // 2. Número de Oficio
     final oficioFinal = reportConfig.oficioNo.trim().isNotEmpty
         ? reportConfig.oficioNo.trim()
         : 'OFICIO No.: P. XXXX/${reportConfig.date.year}';
     xml = _replaceParagraphText(xml, 'OFICIO No.: P. ', oficioFinal) ??
         xml.replaceFirst(RegExp(r'OFICIO No\.: [^<]+'), oficioFinal);
 
-    // Reemplazo dinámico de autoridades y firmas oficiales
-    if (reportConfig.directorName.isNotEmpty) {
-      xml = xml.replaceAll(
-          'JUAN DIONISIO CRUZ GUERRERO', _xmlEscape(reportConfig.directorName));
-      xml =
-          xml.replaceAll('{{DIRECTOR}}', _xmlEscape(reportConfig.directorName));
-    }
-    if (reportConfig.directorRole.isNotEmpty) {
-      xml = xml.replaceAll(
-          '{{DIRECTOR_CARGO}}', _xmlEscape(reportConfig.directorRole));
-    }
-    if (reportConfig.encargadoName.isNotEmpty) {
-      xml = xml.replaceAll(
-          'CÉSAR DAVID RIVERA TOSCANO', _xmlEscape(reportConfig.encargadoName));
-      xml = xml.replaceAll(
-          '{{ENCARGADO}}', _xmlEscape(reportConfig.encargadoName));
-    }
-    if (reportConfig.encargadoRole.isNotEmpty) {
-      xml = xml.replaceAll(
-          '{{ENCARGADO_CARGO}}', _xmlEscape(reportConfig.encargadoRole));
-    }
-    if (reportConfig.remitenteName.isNotEmpty) {
-      xml = xml.replaceAll('Néstor Hilario Torres Campa',
-          _xmlEscape(reportConfig.remitenteName));
-      xml = xml.replaceAll(
-          '{{REMITENTE}}', _xmlEscape(reportConfig.remitenteName));
-    }
-    if (reportConfig.remitenteRole.isNotEmpty) {
-      xml = xml.replaceAll(
-          '{{REMITENTE_CARGO}}', _xmlEscape(reportConfig.remitenteRole));
-    }
+    // 2. Reemplazo seguro DOM (soporta marcadores {{...}} partidos en múltiples <w:t>
+    //    y valores heredados en cuerpo, encabezados y pies de página)
+    final placeholderMap = _buildPlaceholderReplacements(
+      config: reportConfig,
+      dateStr: dateStr,
+      oficioFinal: oficioFinal,
+      asuntoFinal: 'El que se indica',
+    );
+    final legacyMap = _buildLegacyBodyReplacements(reportConfig);
+    xml = DocxTemplateService.replaceTokensInXml(
+      xmlContent: xml,
+      replacements: {...placeholderMap, ...legacyMap},
+    );
 
     // 3. Separación de materiales en Sellado y En Uso
     final reportRows = buildInventoryReportRows(items);
@@ -485,13 +520,23 @@ class WordInventoryExporter {
           xml.substring(tblMatches[0].end);
     }
 
-    // 5. Re-empaquetar zip docx
+    // 5. Aplicar marcadores en encabezados y pies de página (sin alterar partes intactas)
+    final updatedHeaderFooterParts =
+        DocxTemplateService.applyReplacementsToArchiveParts(
+      archive: archive,
+      replacements: placeholderMap,
+    )..remove('word/document.xml');
+
+    // 6. Re-empaquetar zip docx
     final newArchive = Archive();
     final newDocXmlBytes = utf8.encode(xml);
     for (final f in archive.files) {
       if (f.name == 'word/document.xml') {
         newArchive.addFile(
             ArchiveFile(f.name, newDocXmlBytes.length, newDocXmlBytes));
+      } else if (updatedHeaderFooterParts.containsKey(f.name)) {
+        final patched = updatedHeaderFooterParts[f.name]!;
+        newArchive.addFile(ArchiveFile(f.name, patched.length, patched));
       } else {
         newArchive.addFile(ArchiveFile(f.name, f.size, f.content));
       }
@@ -527,11 +572,14 @@ class WordInventoryExporter {
           remitenteRole: inst.remitenteRole,
           encargadoName: inst.encargadoName,
           encargadoRole: inst.encargadoRole,
+          department: inst.department,
+          lema: inst.lema,
           ccp1: inst.ccp1,
           ccp2: inst.ccp2,
         );
 
-    final templateBytes = await _loadTemplateBytes();
+    final templateBytes =
+        await InstitutionalSettings.instance.getOrderWordTemplateBytes();
     final archive = ZipDecoder().decodeBytes(templateBytes);
 
     ArchiveFile? docXmlFile;
@@ -563,40 +611,21 @@ class WordInventoryExporter {
 
     // 3. Asunto oficial
     final asuntoFinal =
-        asuntoCustom ?? 'Solicitud de Materiales e Insumos para Laboratorio 3D';
+        asuntoCustom ?? inst.orderDefaultAsunto;
     xml = xml.replaceFirst('El que se indica', _xmlEscape(asuntoFinal));
 
-    // 4. Firmas y autoridades institucionales
-    if (reportConfig.directorName.isNotEmpty) {
-      xml = xml.replaceAll(
-          'JUAN DIONISIO CRUZ GUERRERO', _xmlEscape(reportConfig.directorName));
-      xml =
-          xml.replaceAll('{{DIRECTOR}}', _xmlEscape(reportConfig.directorName));
-    }
-    if (reportConfig.directorRole.isNotEmpty) {
-      xml = xml.replaceAll(
-          '{{DIRECTOR_CARGO}}', _xmlEscape(reportConfig.directorRole));
-    }
-    if (reportConfig.encargadoName.isNotEmpty) {
-      xml = xml.replaceAll(
-          'CÉSAR DAVID RIVERA TOSCANO', _xmlEscape(reportConfig.encargadoName));
-      xml = xml.replaceAll(
-          '{{ENCARGADO}}', _xmlEscape(reportConfig.encargadoName));
-    }
-    if (reportConfig.encargadoRole.isNotEmpty) {
-      xml = xml.replaceAll(
-          '{{ENCARGADO_CARGO}}', _xmlEscape(reportConfig.encargadoRole));
-    }
-    if (reportConfig.remitenteName.isNotEmpty) {
-      xml = xml.replaceAll('Néstor Hilario Torres Campa',
-          _xmlEscape(reportConfig.remitenteName));
-      xml = xml.replaceAll(
-          '{{REMITENTE}}', _xmlEscape(reportConfig.remitenteName));
-    }
-    if (reportConfig.remitenteRole.isNotEmpty) {
-      xml = xml.replaceAll(
-          '{{REMITENTE_CARGO}}', _xmlEscape(reportConfig.remitenteRole));
-    }
+    // 4. Firmas y autoridades institucionales (DOM seguro + múltiples <w:t>)
+    final orderPlaceholderMap = _buildPlaceholderReplacements(
+      config: reportConfig,
+      dateStr: dateStr,
+      oficioFinal: oficioFinal,
+      asuntoFinal: asuntoFinal,
+    );
+    final orderLegacyMap = _buildLegacyBodyReplacements(reportConfig);
+    xml = DocxTemplateService.replaceTokensInXml(
+      xmlContent: xml,
+      replacements: {...orderPlaceholderMap, ...orderLegacyMap},
+    );
 
     // 5. Renombrar encabezados de sección
     // "Material sellado " -> "Material y Filamentos solicitados"
@@ -722,13 +751,23 @@ class WordInventoryExporter {
           xml.substring(tblMatches[0].end);
     }
 
-    // 7. Re-empaquetar archivo Word .docx
+    // 7. Aplicar marcadores en encabezados y pies de página
+    final orderHeaderFooterPatches =
+        DocxTemplateService.applyReplacementsToArchiveParts(
+      archive: archive,
+      replacements: orderPlaceholderMap,
+    )..remove('word/document.xml');
+
+    // 8. Re-empaquetar archivo Word .docx
     final newArchive = Archive();
     final newDocXmlBytes = utf8.encode(xml);
     for (final f in archive.files) {
       if (f.name == 'word/document.xml') {
         newArchive.addFile(
             ArchiveFile(f.name, newDocXmlBytes.length, newDocXmlBytes));
+      } else if (orderHeaderFooterPatches.containsKey(f.name)) {
+        final patched = orderHeaderFooterPatches[f.name]!;
+        newArchive.addFile(ArchiveFile(f.name, patched.length, patched));
       } else {
         newArchive.addFile(ArchiveFile(f.name, f.size, f.content));
       }

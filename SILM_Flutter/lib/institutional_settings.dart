@@ -1,40 +1,38 @@
 import 'dart:io';
-import 'package:flutter/services.dart';
+
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'templates/docx_template_service.dart';
+import 'templates/template_models.dart';
+import 'templates/template_storage_service.dart';
 
 class InstitutionalSettings {
   static const String inventoryWordTemplateAsset =
-      'assets/INVENTARIO_LABORATORIO_3D_oct_dic1_reparado.docx';
+      TemplateConstants.defaultWordAssetPrimary;
 
-  static const String _keyDirectorName = 'inst_director_name';
-  static const String _keyDirectorRole = 'inst_director_role';
-  static const String _keyRemitenteName = 'inst_remitente_name';
-  static const String _keyRemitenteRole = 'inst_remitente_role';
-  static const String _keyEncargadoName = 'inst_encargado_name';
-  static const String _keyEncargadoRole = 'inst_encargado_role';
-  static const String _keyDepartment = 'inst_department';
-  static const String _keyLema = 'inst_lema';
-  static const String _keyCcp1 = 'inst_ccp1';
-  static const String _keyCcp2 = 'inst_ccp2';
-  static const String _keyCustomWordPath = 'inst_custom_word_path';
-  static const String _keyCustomWordName = 'inst_custom_word_name';
-  static const String _keyCustomExcelPath = 'inst_custom_excel_path';
-  static const String _keyCustomExcelName = 'inst_custom_excel_name';
-
-  // Valores por defecto institucionales
-  static const String defaultDirectorName = 'JUAN DIONISIO CRUZ GUERRERO';
+  // Valores por defecto institucionales (fuente única en TemplateConstants)
+  static const String defaultDirectorName =
+      TemplateConstants.defaultDirectorName;
   static const String defaultDirectorRole =
-      'Director del Instituto Tecnológico de Ciudad Madero';
-  static const String defaultRemitenteName = 'Néstor Hilario Torres Campa';
-  static const String defaultRemitenteRole = 'Auxiliar administrativo';
-  static const String defaultEncargadoName = 'CÉSAR DAVID RIVERA TOSCANO';
+      TemplateConstants.defaultDirectorRole;
+  static const String defaultRemitenteName =
+      TemplateConstants.defaultRemitenteName;
+  static const String defaultRemitenteRole =
+      TemplateConstants.defaultRemitenteRole;
+  static const String defaultEncargadoName =
+      TemplateConstants.defaultEncargadoName;
   static const String defaultEncargadoRole =
-      'ENCARGADO DEL DEPTO. DE ING. INDUSTRIAL';
-  static const String defaultDepartment =
-      'Departamento de Ingeniería Industrial';
-  static const String defaultLema = '2026, Año de la Educación Tecnológica';
-  static const String defaultCcp1 = 'ccp. Archivo';
-  static const String defaultCcp2 = 'ccp. Subdirección Académica';
+      TemplateConstants.defaultEncargadoRole;
+  static const String defaultDepartment = TemplateConstants.defaultDepartment;
+  static const String defaultLema = TemplateConstants.defaultLema;
+  static const String defaultCcp1 = TemplateConstants.defaultCcp1;
+  static const String defaultCcp2 = TemplateConstants.defaultCcp2;
+  static const String defaultOrderAsunto = TemplateConstants.defaultOrderAsunto;
+  static const String defaultExcelLabName =
+      TemplateConstants.defaultExcelLabName;
+  static const String defaultExcelSheetTitle =
+      TemplateConstants.defaultExcelSheetTitle;
 
   String directorName = defaultDirectorName;
   String directorRole = defaultDirectorRole;
@@ -46,46 +44,154 @@ class InstitutionalSettings {
   String lema = defaultLema;
   String ccp1 = defaultCcp1;
   String ccp2 = defaultCcp2;
+  String orderDefaultAsunto = defaultOrderAsunto;
+  String excelLabName = defaultExcelLabName;
+  String excelSheetTitle = defaultExcelSheetTitle;
 
   String? customWordPath;
   String? customWordName;
+  DateTime? customWordUploadedAt;
+  int? customWordSizeBytes;
+  bool isWordTemplateMissing = false;
+  String? missingWordTemplateName;
+
+  String? customOrderWordPath;
+  String? customOrderWordName;
+  DateTime? customOrderWordUploadedAt;
+  int? customOrderWordSizeBytes;
+  bool isOrderWordTemplateMissing = false;
+  String? missingOrderWordTemplateName;
+
   String? customExcelPath;
   String? customExcelName;
+  DateTime? customExcelUploadedAt;
+  int? customExcelSizeBytes;
+  bool isExcelTemplateMissing = false;
+  String? missingExcelTemplateName;
 
-  static final InstitutionalSettings instance = InstitutionalSettings._internal();
+  TemplateStorageService _storage = const TemplateStorageService();
+
+  static final InstitutionalSettings instance =
+      InstitutionalSettings._internal();
 
   InstitutionalSettings._internal();
 
+  /// Allows injecting a custom storage service in tests.
+  void configureStorageForTesting(TemplateStorageService storage) {
+    _storage = storage;
+  }
+
+  InstitutionalConfig toConfig() {
+    return InstitutionalConfig(
+      directorName: directorName,
+      directorRole: directorRole,
+      remitenteName: remitenteName,
+      remitenteRole: remitenteRole,
+      encargadoName: encargadoName,
+      encargadoRole: encargadoRole,
+      department: department,
+      lema: lema,
+      ccp1: ccp1,
+      ccp2: ccp2,
+    );
+  }
+
+  bool get hasValidCustomWordTemplate =>
+      customWordPath != null &&
+      !isWordTemplateMissing &&
+      File(customWordPath!).existsSync();
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    directorName = prefs.getString(_keyDirectorName) ?? defaultDirectorName;
-    directorRole = prefs.getString(_keyDirectorRole) ?? defaultDirectorRole;
-    remitenteName = prefs.getString(_keyRemitenteName) ?? defaultRemitenteName;
-    remitenteRole = prefs.getString(_keyRemitenteRole) ?? defaultRemitenteRole;
-    encargadoName = prefs.getString(_keyEncargadoName) ?? defaultEncargadoName;
-    encargadoRole = prefs.getString(_keyEncargadoRole) ?? defaultEncargadoRole;
-    department = prefs.getString(_keyDepartment) ?? defaultDepartment;
-    lema = prefs.getString(_keyLema) ?? defaultLema;
-    ccp1 = prefs.getString(_keyCcp1) ?? defaultCcp1;
-    ccp2 = prefs.getString(_keyCcp2) ?? defaultCcp2;
+    directorName = prefs.getString(TemplateStorageService.keyDirectorName) ??
+        defaultDirectorName;
+    directorRole = prefs.getString(TemplateStorageService.keyDirectorRole) ??
+        defaultDirectorRole;
+    remitenteName = prefs.getString(TemplateStorageService.keyRemitenteName) ??
+        defaultRemitenteName;
+    remitenteRole = prefs.getString(TemplateStorageService.keyRemitenteRole) ??
+        defaultRemitenteRole;
+    encargadoName = prefs.getString(TemplateStorageService.keyEncargadoName) ??
+        defaultEncargadoName;
+    encargadoRole = prefs.getString(TemplateStorageService.keyEncargadoRole) ??
+        defaultEncargadoRole;
+    department = prefs.getString(TemplateStorageService.keyDepartment) ??
+        defaultDepartment;
+    lema = prefs.getString(TemplateStorageService.keyLema) ?? defaultLema;
+    ccp1 = prefs.getString(TemplateStorageService.keyCcp1) ?? defaultCcp1;
+    ccp2 = prefs.getString(TemplateStorageService.keyCcp2) ?? defaultCcp2;
+    orderDefaultAsunto =
+        prefs.getString(TemplateStorageService.keyOrderAsunto) ??
+            defaultOrderAsunto;
+    excelLabName = prefs.getString(TemplateStorageService.keyExcelLabName) ??
+        defaultExcelLabName;
+    excelSheetTitle =
+        prefs.getString(TemplateStorageService.keyExcelSheetTitle) ??
+            defaultExcelSheetTitle;
 
-    customWordPath = prefs.getString(_keyCustomWordPath);
-    customWordName = prefs.getString(_keyCustomWordName);
-    customExcelPath = prefs.getString(_keyCustomExcelPath);
-    customExcelName = prefs.getString(_keyCustomExcelName);
+    customWordPath = prefs.getString(TemplateStorageService.keyCustomWordPath);
+    customWordName = prefs.getString(TemplateStorageService.keyCustomWordName);
+    final wordDateRaw =
+        prefs.getString(TemplateStorageService.keyCustomWordUploadedAt);
+    customWordUploadedAt =
+        wordDateRaw != null ? DateTime.tryParse(wordDateRaw) : null;
+    customWordSizeBytes =
+        prefs.getInt(TemplateStorageService.keyCustomWordSizeBytes);
 
-    // Si los archivos personalizados ya no existen en disco, limpiar referencia
+    customOrderWordPath =
+        prefs.getString(TemplateStorageService.keyCustomOrderWordPath);
+    customOrderWordName =
+        prefs.getString(TemplateStorageService.keyCustomOrderWordName);
+    final orderWordDateRaw =
+        prefs.getString(TemplateStorageService.keyCustomOrderWordUploadedAt);
+    customOrderWordUploadedAt =
+        orderWordDateRaw != null ? DateTime.tryParse(orderWordDateRaw) : null;
+    customOrderWordSizeBytes =
+        prefs.getInt(TemplateStorageService.keyCustomOrderWordSizeBytes);
+
+    customExcelPath =
+        prefs.getString(TemplateStorageService.keyCustomExcelPath);
+    customExcelName =
+        prefs.getString(TemplateStorageService.keyCustomExcelName);
+    final excelDateRaw =
+        prefs.getString(TemplateStorageService.keyCustomExcelUploadedAt);
+    customExcelUploadedAt =
+        excelDateRaw != null ? DateTime.tryParse(excelDateRaw) : null;
+    customExcelSizeBytes =
+        prefs.getInt(TemplateStorageService.keyCustomExcelSizeBytes);
+
+    // Detección segura de archivos movidos o eliminados externamente (sin crashear
+    // ni ocultar el problema al usuario).
     if (customWordPath != null && !File(customWordPath!).existsSync()) {
-      customWordPath = null;
-      customWordName = null;
-      await prefs.remove(_keyCustomWordPath);
-      await prefs.remove(_keyCustomWordName);
+      isWordTemplateMissing = true;
+      missingWordTemplateName = customWordName ?? 'Plantilla personalizada';
+      debugPrint(
+          'InstitutionalSettings: custom Word template missing at $customWordPath');
+    } else {
+      isWordTemplateMissing = false;
+      missingWordTemplateName = null;
     }
+
+    if (customOrderWordPath != null &&
+        !File(customOrderWordPath!).existsSync()) {
+      isOrderWordTemplateMissing = true;
+      missingOrderWordTemplateName =
+          customOrderWordName ?? 'Plantilla de pedido';
+      debugPrint(
+          'InstitutionalSettings: custom Order Word template missing at $customOrderWordPath');
+    } else {
+      isOrderWordTemplateMissing = false;
+      missingOrderWordTemplateName = null;
+    }
+
     if (customExcelPath != null && !File(customExcelPath!).existsSync()) {
-      customExcelPath = null;
-      customExcelName = null;
-      await prefs.remove(_keyCustomExcelPath);
-      await prefs.remove(_keyCustomExcelName);
+      isExcelTemplateMissing = true;
+      missingExcelTemplateName = customExcelName ?? 'Plantilla Excel';
+      debugPrint(
+          'InstitutionalSettings: custom Excel template missing at $customExcelPath');
+    } else {
+      isExcelTemplateMissing = false;
+      missingExcelTemplateName = null;
     }
   }
 
@@ -101,123 +207,271 @@ class InstitutionalSettings {
     required String ccp1,
     required String ccp2,
   }) async {
-    this.directorName = directorName.trim();
-    this.directorRole = directorRole.trim();
-    this.remitenteName = remitenteName.trim();
-    this.remitenteRole = remitenteRole.trim();
-    this.encargadoName = encargadoName.trim();
-    this.encargadoRole = encargadoRole.trim();
+    final config = InstitutionalConfig(
+      directorName: directorName.trim(),
+      directorRole: directorRole.trim(),
+      remitenteName: remitenteName.trim(),
+      remitenteRole: remitenteRole.trim(),
+      encargadoName: encargadoName.trim(),
+      encargadoRole: encargadoRole.trim(),
+      department: department.trim(),
+      lema: lema.trim(),
+      ccp1: ccp1.trim(),
+      ccp2: ccp2.trim(),
+    );
+    await saveConfig(config);
+  }
+
+  Future<void> saveConfig(InstitutionalConfig config) async {
+    directorName = config.directorName;
+    directorRole = config.directorRole;
+    remitenteName = config.remitenteName;
+    remitenteRole = config.remitenteRole;
+    encargadoName = config.encargadoName;
+    encargadoRole = config.encargadoRole;
+    department = config.department;
+    lema = config.lema;
+    ccp1 = config.ccp1;
+    ccp2 = config.ccp2;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(TemplateStorageService.keyDirectorName, directorName);
+    await prefs.setString(TemplateStorageService.keyDirectorRole, directorRole);
+    await prefs.setString(
+        TemplateStorageService.keyRemitenteName, remitenteName);
+    await prefs.setString(
+        TemplateStorageService.keyRemitenteRole, remitenteRole);
+    await prefs.setString(
+        TemplateStorageService.keyEncargadoName, encargadoName);
+    await prefs.setString(
+        TemplateStorageService.keyEncargadoRole, encargadoRole);
+    await prefs.setString(TemplateStorageService.keyDepartment, department);
+    await prefs.setString(TemplateStorageService.keyLema, lema);
+    await prefs.setString(TemplateStorageService.keyCcp1, ccp1);
+    await prefs.setString(TemplateStorageService.keyCcp2, ccp2);
+    await prefs.setString(
+        TemplateStorageService.keyOrderAsunto, orderDefaultAsunto);
+    await prefs.setString(TemplateStorageService.keyExcelLabName, excelLabName);
+    await prefs.setString(
+        TemplateStorageService.keyExcelSheetTitle, excelSheetTitle);
+  }
+
+  /// Saves editable metadata specifically for the Excel control sheet.
+  Future<void> saveExcelSettings({
+    required String department,
+    required String labName,
+    required String sheetTitle,
+  }) async {
     this.department = department.trim();
-    this.lema = lema.trim();
-    this.ccp1 = ccp1.trim();
-    this.ccp2 = ccp2.trim();
-
+    excelLabName = labName.trim();
+    excelSheetTitle = sheetTitle.trim();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyDirectorName, this.directorName);
-    await prefs.setString(_keyDirectorRole, this.directorRole);
-    await prefs.setString(_keyRemitenteName, this.remitenteName);
-    await prefs.setString(_keyRemitenteRole, this.remitenteRole);
-    await prefs.setString(_keyEncargadoName, this.encargadoName);
-    await prefs.setString(_keyEncargadoRole, this.encargadoRole);
-    await prefs.setString(_keyDepartment, this.department);
-    await prefs.setString(_keyLema, this.lema);
-    await prefs.setString(_keyCcp1, this.ccp1);
-    await prefs.setString(_keyCcp2, this.ccp2);
+    await prefs.setString(TemplateStorageService.keyDepartment, this.department);
+    await prefs.setString(TemplateStorageService.keyExcelLabName, excelLabName);
+    await prefs.setString(
+        TemplateStorageService.keyExcelSheetTitle, excelSheetTitle);
   }
 
-  Directory _getTemplatesDirectory() {
-    final home = Platform.environment['HOME'] ?? '.';
-    final dir = Directory('$home/.silm_templates');
-    if (!dir.existsSync()) {
-      dir.createSync(recursive: true);
-    }
-    return dir;
+  /// Saves the default subject (`asunto`) used by Pedido de Materiales.
+  Future<void> saveOrderDefaultAsunto(String asunto) async {
+    orderDefaultAsunto = asunto.trim().isEmpty
+        ? defaultOrderAsunto
+        : asunto.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        TemplateStorageService.keyOrderAsunto, orderDefaultAsunto);
   }
 
-  Future<void> setCustomWordTemplate(Uint8List bytes, String fileName) async {
-    final dir = _getTemplatesDirectory();
-    final target = File('${dir.path}/custom_template_$fileName');
-    await target.writeAsBytes(bytes);
-
-    customWordPath = target.path;
-    customWordName = fileName;
-
+  /// Validates and atomically replaces the active custom Word template.
+  /// Throws [TemplateOperationException] if invalid; keeps prior template intact.
+  Future<TemplateMetadata> setCustomWordTemplate(
+    Uint8List bytes,
+    String fileName,
+  ) async {
+    final metadata = await _storage.saveCustomWordTemplate(
+      bytes: bytes,
+      fileName: fileName,
+    );
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCustomWordPath, customWordPath!);
-    await prefs.setString(_keyCustomWordName, customWordName!);
+    customWordPath = prefs.getString(TemplateStorageService.keyCustomWordPath);
+    customWordName = metadata.displayName;
+    customWordUploadedAt = metadata.uploadedAt;
+    customWordSizeBytes = metadata.sizeBytes;
+    isWordTemplateMissing = false;
+    missingWordTemplateName = null;
+    return metadata;
   }
 
   Future<void> resetWordTemplate() async {
-    if (customWordPath != null) {
-      final f = File(customWordPath!);
-      if (f.existsSync()) {
-        try {
-          f.deleteSync();
-        } catch (_) {}
-      }
-    }
+    await _storage.safeDeleteFile(customWordPath);
     customWordPath = null;
     customWordName = null;
+    customWordUploadedAt = null;
+    customWordSizeBytes = null;
+    isWordTemplateMissing = false;
+    missingWordTemplateName = null;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyCustomWordPath);
-    await prefs.remove(_keyCustomWordName);
+    await prefs.remove(TemplateStorageService.keyCustomWordPath);
+    await prefs.remove(TemplateStorageService.keyCustomWordName);
+    await prefs.remove(TemplateStorageService.keyCustomWordUploadedAt);
+    await prefs.remove(TemplateStorageService.keyCustomWordSizeBytes);
   }
 
-  Future<void> setCustomExcelTemplate(Uint8List bytes, String fileName) async {
-    final dir = _getTemplatesDirectory();
-    final target = File('${dir.path}/custom_template_$fileName');
-    await target.writeAsBytes(bytes);
-
-    customExcelPath = target.path;
-    customExcelName = fileName;
-
+  /// Validates and atomically replaces the active custom Order Word template.
+  Future<TemplateMetadata> setCustomOrderWordTemplate(
+    Uint8List bytes,
+    String fileName,
+  ) async {
+    final metadata = await _storage.saveCustomOrderWordTemplate(
+      bytes: bytes,
+      fileName: fileName,
+    );
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCustomExcelPath, customExcelPath!);
-    await prefs.setString(_keyCustomExcelName, customExcelName!);
+    customOrderWordPath =
+        prefs.getString(TemplateStorageService.keyCustomOrderWordPath);
+    customOrderWordName = metadata.displayName;
+    customOrderWordUploadedAt = metadata.uploadedAt;
+    customOrderWordSizeBytes = metadata.sizeBytes;
+    isOrderWordTemplateMissing = false;
+    missingOrderWordTemplateName = null;
+    return metadata;
+  }
+
+  Future<void> resetOrderWordTemplate() async {
+    await _storage.safeDeleteFile(customOrderWordPath);
+    customOrderWordPath = null;
+    customOrderWordName = null;
+    customOrderWordUploadedAt = null;
+    customOrderWordSizeBytes = null;
+    isOrderWordTemplateMissing = false;
+    missingOrderWordTemplateName = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(TemplateStorageService.keyCustomOrderWordPath);
+    await prefs.remove(TemplateStorageService.keyCustomOrderWordName);
+    await prefs.remove(TemplateStorageService.keyCustomOrderWordUploadedAt);
+    await prefs.remove(TemplateStorageService.keyCustomOrderWordSizeBytes);
+  }
+
+  /// Returns active Word template bytes for Material Order requests.
+  Future<Uint8List> getOrderWordTemplateBytes() async {
+    if (customOrderWordPath != null && !isOrderWordTemplateMissing) {
+      final f = File(customOrderWordPath!);
+      if (await f.exists()) {
+        try {
+          final bytes = await f.readAsBytes();
+          final check = DocxTemplateService.validateAndInspectDocx(
+            bytes,
+            fileName: customOrderWordName,
+          );
+          if (check.isValid) {
+            return bytes;
+          }
+          debugPrint(
+              'InstitutionalSettings: custom Order Word template invalid (${check.summary}); using default fallback.');
+        } catch (e) {
+          debugPrint(
+              'InstitutionalSettings: error reading custom Order Word template ($e); using default fallback.');
+        }
+      } else {
+        isOrderWordTemplateMissing = true;
+        missingOrderWordTemplateName =
+            customOrderWordName ?? 'Plantilla de pedido';
+      }
+    }
+    return _storage.loadDefaultWordTemplateBytes();
+  }
+
+  /// Validates and atomically replaces the active custom Excel template.
+  Future<TemplateMetadata> setCustomExcelTemplate(
+    Uint8List bytes,
+    String fileName,
+  ) async {
+    final metadata = await _storage.saveCustomExcelTemplate(
+      bytes: bytes,
+      fileName: fileName,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    customExcelPath =
+        prefs.getString(TemplateStorageService.keyCustomExcelPath);
+    customExcelName = metadata.displayName;
+    customExcelUploadedAt = metadata.uploadedAt;
+    customExcelSizeBytes = metadata.sizeBytes;
+    isExcelTemplateMissing = false;
+    missingExcelTemplateName = null;
+    return metadata;
   }
 
   Future<void> resetExcelTemplate() async {
-    if (customExcelPath != null) {
-      final f = File(customExcelPath!);
-      if (f.existsSync()) {
-        try {
-          f.deleteSync();
-        } catch (_) {}
-      }
-    }
+    await _storage.safeDeleteFile(customExcelPath);
     customExcelPath = null;
     customExcelName = null;
+    customExcelUploadedAt = null;
+    customExcelSizeBytes = null;
+    isExcelTemplateMissing = false;
+    missingExcelTemplateName = null;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyCustomExcelPath);
-    await prefs.remove(_keyCustomExcelName);
+    await prefs.remove(TemplateStorageService.keyCustomExcelPath);
+    await prefs.remove(TemplateStorageService.keyCustomExcelName);
+    await prefs.remove(TemplateStorageService.keyCustomExcelUploadedAt);
+    await prefs.remove(TemplateStorageService.keyCustomExcelSizeBytes);
   }
 
+  /// Returns active Word template bytes.
+  ///
+  /// If a custom template is registered, validates its integrity before using
+  /// it. If missing or corrupted on disk, falls back gracefully to the bundled
+  /// default template and logs the diagnostic reason.
   Future<Uint8List> getWordTemplateBytes() async {
-    if (customWordPath != null) {
+    if (customWordPath != null && !isWordTemplateMissing) {
       final f = File(customWordPath!);
-      if (f.existsSync()) {
-        return f.readAsBytesSync();
+      if (await f.exists()) {
+        try {
+          final bytes = await f.readAsBytes();
+          final check = DocxTemplateService.validateAndInspectDocx(
+            bytes,
+            fileName: customWordName,
+          );
+          if (check.isValid) {
+            return bytes;
+          }
+          debugPrint(
+              'InstitutionalSettings: custom Word template invalid at runtime (${check.summary}); using default fallback.');
+        } catch (e) {
+          debugPrint(
+              'InstitutionalSettings: error reading custom Word template ($e); using default fallback.');
+        }
+      } else {
+        isWordTemplateMissing = true;
+        missingWordTemplateName = customWordName ?? 'Plantilla personalizada';
       }
     }
-    // Fallback a plantilla por defecto
-    try {
-      final data = await rootBundle.load('assets/inventario_template.docx');
-      return data.buffer.asUint8List();
-    } catch (_) {
-      final data =
-          await rootBundle.load('assets/templates/inventario_template.docx');
-      return data.buffer.asUint8List();
-    }
+    return _storage.loadDefaultWordTemplateBytes();
   }
 
   Future<Uint8List> getExcelTemplateBytes() async {
-    if (customExcelPath != null) {
+    if (customExcelPath != null && !isExcelTemplateMissing) {
       final f = File(customExcelPath!);
-      if (f.existsSync()) {
-        return f.readAsBytesSync();
+      if (await f.exists()) {
+        try {
+          final bytes = await f.readAsBytes();
+          final check = DocxTemplateService.validateExcelTemplate(
+            bytes,
+            fileName: customExcelName,
+          );
+          if (check.isValid) {
+            return bytes;
+          }
+          debugPrint(
+              'InstitutionalSettings: custom Excel template invalid (${check.summary}); using default fallback.');
+        } catch (e) {
+          debugPrint(
+              'InstitutionalSettings: error reading custom Excel template ($e); using default fallback.');
+        }
+      } else {
+        isExcelTemplateMissing = true;
+        missingExcelTemplateName = customExcelName ?? 'Plantilla Excel';
       }
     }
-    final data = await rootBundle.load('assets/cmi_template.xlsx');
-    return data.buffer.asUint8List();
+    return _storage.loadDefaultExcelTemplateBytes();
   }
 }

@@ -23,7 +23,7 @@ import 'pedido_materiales.dart'
 import 'theme.dart';
 import 'word_inventory_exporter.dart';
 import 'institutional_settings.dart';
-import 'institutional_dialog.dart';
+import 'templates/templates_panel.dart';
 import 'production_analytics_widgets.dart';
 
 void toast(BuildContext context, String message, {bool isError = false}) {
@@ -392,6 +392,7 @@ enum ActivePanel {
   analytics,
   materialOrder,
   export,
+  templates,
 }
 
 class _SidebarItemWidget extends StatefulWidget {
@@ -797,6 +798,12 @@ class _HomeScreenState extends State<HomeScreen> {
           vm: printVm,
           inventoryVm: inventoryVm,
         );
+      case ActivePanel.templates:
+        return TemplatesPanel(
+          onToggleMenu: _togglePinned,
+          onHoverMenu: () => _onHoverMenu(true),
+          isPinned: _isPinned,
+        );
     }
   }
 
@@ -894,6 +901,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   icon: Icons.download_rounded,
                   selected: _activePanel == ActivePanel.export,
                   onTap: () => _selectPanel(ActivePanel.export),
+                ),
+                _buildSidebarItem(
+                  title: 'Plantillas de Oficios',
+                  icon: Icons.description_outlined,
+                  selected: _activePanel == ActivePanel.templates,
+                  onTap: () => _selectPanel(ActivePanel.templates),
                 ),
               ],
             ),
@@ -1086,14 +1099,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!context.mounted) return;
     if (selected == 'config') {
       setState(() {
-        _isPinned = true;
+        _isUserMenuOpen = false;
       });
-      await InstitutionalSettingsDialog.show(context);
-      if (mounted) {
-        setState(() {
-          _isUserMenuOpen = false;
-        });
-      }
+      _selectPanel(ActivePanel.templates);
     } else if (selected == 'theme') {
       setState(() => _isUserMenuOpen = false);
       widget.onThemeModeChanged(!widget.isDarkMode);
@@ -10139,7 +10147,9 @@ class _ExportState extends State<ExportScreen> {
 
     final cellB6 = sheet.cell(excel_pkg.CellIndex.indexByString('B6'));
     cellB6.value = excel_pkg.TextCellValue(
-        'Centro de Manufactura Integral (Laboratorio 3D)');
+        InstitutionalSettings.instance.excelLabName.isNotEmpty
+            ? InstitutionalSettings.instance.excelLabName
+            : 'Centro de Manufactura Integral (Laboratorio 3D)');
     cellB6.cellStyle = (cellB6.cellStyle ?? excel_pkg.CellStyle()).copyWith(
       boldVal: true,
       fontSizeVal: 12,
@@ -10602,6 +10612,8 @@ class _ExportState extends State<ExportScreen> {
         encargadoRole: inst.encargadoRole,
         remitenteName: inst.remitenteName,
         remitenteRole: inst.remitenteRole,
+        department: inst.department,
+        lema: inst.lema,
         ccp1: inst.ccp1,
         ccp2: inst.ccp2,
       );
@@ -13779,6 +13791,8 @@ class _InventoryState extends State<InventoryScreen> {
         encargadoRole: inst.encargadoRole,
         remitenteName: inst.remitenteName,
         remitenteRole: inst.remitenteRole,
+        department: inst.department,
+        lema: inst.lema,
         ccp1: inst.ccp1,
         ccp2: inst.ccp2,
       );

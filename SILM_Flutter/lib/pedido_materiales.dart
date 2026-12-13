@@ -4567,7 +4567,7 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
     final oficioController =
         TextEditingController(text: 'OFICIO No.: P. XXXX/$year');
     final asuntoController = TextEditingController(
-      text: 'Solicitud de Materiales e Insumos para Laboratorio 3D',
+      text: InstitutionalSettings.instance.orderDefaultAsunto,
     );
     DateTime selectedDate = DateTime.now();
 
@@ -4825,6 +4825,8 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
         encargadoRole: inst.encargadoRole,
         remitenteName: inst.remitenteName,
         remitenteRole: inst.remitenteRole,
+        department: inst.department,
+        lema: inst.lema,
         ccp1: inst.ccp1,
         ccp2: inst.ccp2,
       );
