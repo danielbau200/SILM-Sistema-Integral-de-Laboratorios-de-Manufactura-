@@ -24,6 +24,7 @@ import 'theme.dart';
 import 'word_inventory_exporter.dart';
 import 'institutional_settings.dart';
 import 'templates/templates_panel.dart';
+import 'templates/xlsx_template_exporter.dart';
 import 'production_analytics_widgets.dart';
 
 void toast(BuildContext context, String message, {bool isError = false}) {
@@ -10306,251 +10307,47 @@ class _ExportState extends State<ExportScreen> {
     List<PrintRecord> prints,
     String title,
   ) async {
-    excel_pkg.Excel excel;
     final now = DateTime.now();
-    String sheetName = 'Agosto - Diciembre 2026';
+    String sheetName = InstitutionalSettings.instance.excelSheetTitle.isNotEmpty
+        ? InstitutionalSettings.instance.excelSheetTitle
+        : 'Agosto - Diciembre 2026';
     if (period == 'ACTUAL' ||
         period == 'ANTERIOR' ||
         period.startsWith('SEM_')) {
       sheetName = AcademicSemesterInfo.getActive(period, now).term;
     }
 
-    try {
-      await InstitutionalSettings.instance.load();
-      final templateBytes =
-          await InstitutionalSettings.instance.getExcelTemplateBytes();
-      excel = excel_pkg.Excel.decodeBytes(templateBytes);
-      if (excel.tables.isNotEmpty) {
-        final origSheet = excel.tables.keys.first;
-        if (origSheet != sheetName) {
-          excel.rename(origSheet, sheetName);
-        }
-      }
-    } catch (_) {
-      excel = excel_pkg.Excel.createExcel();
-      final defSheet = excel.getDefaultSheet();
-      if (defSheet != null && defSheet != sheetName) {
-        excel.rename(defSheet, sheetName);
-      }
-    }
+    await InstitutionalSettings.instance.load();
+    final inst = InstitutionalSettings.instance;
+    final templateBytes = await inst.getExcelTemplateBytes();
 
-    final sheet = excel[sheetName];
+    final dept = inst.department.isNotEmpty
+        ? inst.department
+        : 'Departamento de Ingeniería Industrial';
+    final lab = inst.excelLabName.isNotEmpty
+        ? inst.excelLabName
+        : 'Centro de Manufactura Integral (Laboratorio 3D)';
 
-    // Column widths matching the CMI template
-    final colWidths = [
-      10.88, // A
-      10.88, // B - Folio
-      10.88, // C - Fecha
-      10.88, // D - Solicitante
-      28.38, // E - Nombre
-      11.13, // F - No. Control - No. Empleado
-      37.00, // G - Proyecto
-      21.13, // H - Archivo
-      10.88, // I - Impresora Utilizada
-      12.88, // J - Tiempo de Impresión
-      17.38, // K - Consumo de Material (gr)
-      31.38, // L - Comentarios
-    ];
-    for (int i = 0; i < colWidths.length; i++) {
-      sheet.setColumnWidth(i, colWidths[i]);
-    }
-
-    // Encabezados institucionales B5 y B6 (en negrita)
-    final cellB5 = sheet.cell(excel_pkg.CellIndex.indexByString('B5'));
-    cellB5.value = excel_pkg.TextCellValue(
-        InstitutionalSettings.instance.department.isNotEmpty
-            ? InstitutionalSettings.instance.department
-            : 'Departamento de Ingeniería Industrial');
-    cellB5.cellStyle = (cellB5.cellStyle ?? excel_pkg.CellStyle()).copyWith(
-      boldVal: true,
-      fontSizeVal: 12,
-      fontFamilyVal: 'Aptos Narrow',
-      verticalAlignVal: excel_pkg.VerticalAlign.Center,
-      horizontalAlignVal: excel_pkg.HorizontalAlign.Left,
+    final bytes = XlsxTemplateExporter.generateFromTemplate(
+      templateBytes: templateBytes,
+      prints: prints,
+      department: dept,
+      labName: lab,
+      sheetName: sheetName,
     );
-
-    final cellB6 = sheet.cell(excel_pkg.CellIndex.indexByString('B6'));
-    cellB6.value = excel_pkg.TextCellValue(
-        InstitutionalSettings.instance.excelLabName.isNotEmpty
-            ? InstitutionalSettings.instance.excelLabName
-            : 'Centro de Manufactura Integral (Laboratorio 3D)');
-    cellB6.cellStyle = (cellB6.cellStyle ?? excel_pkg.CellStyle()).copyWith(
-      boldVal: true,
-      fontSizeVal: 12,
-      fontFamilyVal: 'Aptos Narrow',
-      verticalAlignVal: excel_pkg.VerticalAlign.Center,
-      horizontalAlignVal: excel_pkg.HorizontalAlign.Left,
-    );
-
-    // Color Azul, Énfasis 4, más oscuro 25% (#0B769F) y bordes negros
-    final headerColor = excel_pkg.ExcelColor.fromHexString('#0B769F');
-    final blackColor = excel_pkg.ExcelColor.fromHexString('#000000');
-
-    // Encabezados de tabla en fila 8 (índice 7)
-    final headerTitles = [
-      'Folio',
-      'Fecha',
-      'Solicitante',
-      'Nombre',
-      'No. Control - No. Empleado',
-      'Proyecto',
-      'Archivo',
-      'Impresora Utilizada',
-      'Tiempo de Impresión',
-      'Consumo de Material (gr)',
-      'Comentarios',
-    ];
-
-    for (int i = 0; i < headerTitles.length; i++) {
-      final cell = sheet.cell(excel_pkg.CellIndex.indexByColumnRow(
-          columnIndex: i + 1, rowIndex: 7));
-      cell.value = excel_pkg.TextCellValue(headerTitles[i]);
-      cell.cellStyle = excel_pkg.CellStyle(
-        bold: true,
-        fontSize: 11,
-        fontFamily: 'Aptos Narrow',
-        fontColorHex: excel_pkg.ExcelColor.fromHexString('#FFFFFF'),
-        backgroundColorHex: headerColor,
-        horizontalAlign: excel_pkg.HorizontalAlign.Center,
-        verticalAlign: excel_pkg.VerticalAlign.Center,
-        textWrapping: excel_pkg.TextWrapping.WrapText,
-        topBorder: excel_pkg.Border(
-          borderStyle: excel_pkg.BorderStyle.Thin,
-          borderColorHex: blackColor,
-        ),
-        leftBorder: excel_pkg.Border(
-          borderStyle: excel_pkg.BorderStyle.Thin,
-          borderColorHex: blackColor,
-        ),
-        rightBorder: excel_pkg.Border(
-          borderStyle: excel_pkg.BorderStyle.Thin,
-          borderColorHex: blackColor,
-        ),
-        bottomBorder: excel_pkg.Border(
-          borderStyle: excel_pkg.BorderStyle.Thin,
-          borderColorHex: blackColor,
-        ),
-      );
-    }
-
-    // Limpiar filas previas existentes en la plantilla a partir de la fila 9 (índice 8)
-    for (int r = 8; r < sheet.maxRows; r++) {
-      for (int c = 1; c <= 11; c++) {
-        sheet
-            .cell(excel_pkg.CellIndex.indexByColumnRow(
-                columnIndex: c, rowIndex: r))
-            .value = null;
-      }
-    }
-
-    // Poblar las filas seleccionadas con todos los bordes en color negro
-    for (int i = 0; i < prints.length; i++) {
-      final r = prints[i];
-      final rowIndex = 8 + i;
-      final folio = 'CMI-${(i + 1).toString().padLeft(3, '0')}';
-
-      final dt = DateTime.fromMillisecondsSinceEpoch(r.date);
-      final fechaStr =
-          '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
-
-      final solicitante = r.requesterType ?? '';
-      final nombre = r.requesterName ?? '';
-      final noControl = r.requesterId ?? '';
-      final proyecto =
-          (r.projectName != null && r.projectName!.trim().isNotEmpty)
-              ? r.projectName!.trim()
-              : r.figureCategory;
-      final archivo = r.pieceType;
-      final impresora = r.printerName ?? '';
-      final tiempo = r.printTime ?? '';
-
-      final matSummary = r.materials.map((m) {
-        final totalGrams = m.grams * r.cantidad;
-        final grStr = (totalGrams == totalGrams.roundToDouble())
-            ? totalGrams.toStringAsFixed(0)
-            : totalGrams.toStringAsFixed(2);
-        final cName = (m.colorName != null && m.colorName!.trim().isNotEmpty)
-            ? m.colorName!.trim()
-            : '';
-        final mType = m.type.trim();
-        final finishStr = (m.finish != null && m.finish!.trim().isNotEmpty)
-            ? m.finish!.trim()
-            : '';
-        final brandStr = (m.brand != null && m.brand!.trim().isNotEmpty)
-            ? m.brand!.trim()
-            : '';
-        final descParts = [
-          mType,
-          if (finishStr.isNotEmpty) finishStr,
-          if (cName.isNotEmpty) cName,
-          if (brandStr.isNotEmpty) brandStr,
-        ];
-        final detail = descParts.join(' ');
-        return '${grStr}g de $detail';
-      }).join(', ');
-
-      final comentarios = r.notes ?? '';
-
-      final rowValues = [
-        folio,
-        fechaStr,
-        solicitante,
-        nombre,
-        noControl,
-        proyecto,
-        archivo,
-        impresora,
-        tiempo,
-        matSummary,
-        comentarios,
-      ];
-
-      for (int c = 0; c < rowValues.length; c++) {
-        final colIndex = c + 1;
-        final cell = sheet.cell(excel_pkg.CellIndex.indexByColumnRow(
-            columnIndex: colIndex, rowIndex: rowIndex));
-        cell.value = excel_pkg.TextCellValue(rowValues[c]);
-        cell.cellStyle = excel_pkg.CellStyle(
-          fontSize: 12,
-          fontFamily: 'Aptos Narrow',
-          textWrapping: excel_pkg.TextWrapping.WrapText,
-          verticalAlign: excel_pkg.VerticalAlign.Center,
-          horizontalAlign: (colIndex == 1)
-              ? excel_pkg.HorizontalAlign.Center
-              : excel_pkg.HorizontalAlign.Left,
-          leftBorder: excel_pkg.Border(
-            borderStyle: excel_pkg.BorderStyle.Thin,
-            borderColorHex: blackColor,
-          ),
-          rightBorder: excel_pkg.Border(
-            borderStyle: excel_pkg.BorderStyle.Thin,
-            borderColorHex: blackColor,
-          ),
-          topBorder: excel_pkg.Border(
-            borderStyle: excel_pkg.BorderStyle.Thin,
-            borderColorHex: blackColor,
-          ),
-          bottomBorder: excel_pkg.Border(
-            borderStyle: excel_pkg.BorderStyle.Thin,
-            borderColorHex: blackColor,
-          ),
-        );
-      }
-    }
-
-    final bytes = excel.encode();
-    if (bytes == null) {
-      throw StateError('No se pudo serializar el archivo Excel');
-    }
 
     final cleanPeriod = period.toLowerCase().replaceAll(' ', '_');
+    final printerSlug = selectedPrinters.length == 1
+        ? '_${_shortPrinterChipLabel(selectedPrinters.first).toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}'
+        : '';
     final fileName =
-        'CMI_${cleanPeriod}_${DateTime.now().millisecondsSinceEpoch}.xlsx';
+        'CMI_$cleanPeriod${printerSlug}_${DateTime.now().millisecondsSinceEpoch}.xlsx';
     await _saveBytes(
-        bytes,
-        fileName,
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'xlsx');
+      bytes,
+      fileName,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'xlsx',
+    );
   }
 
   Future<void> _saveInventoryPdf(List<List<String>> rows) async {
