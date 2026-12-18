@@ -72,7 +72,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('MÓDULOS DE GESTIÓN'),
+      find.text('OPERACIÓN'),
       findsOneWidget,
     );
     await tester.tap(find.text('Administrador'));

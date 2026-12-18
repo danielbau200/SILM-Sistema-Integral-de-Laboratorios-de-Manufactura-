@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'institutional_settings.dart';
 import 'consumable_category_icon.dart';
+import 'postgres_sync_service.dart';
 import 'theme.dart' show SidebarToggleIcon, darkAppBar, voxelColorPalette;
 import 'word_inventory_exporter.dart';
 
@@ -547,6 +548,37 @@ class PedidoMaterialesWidgetState extends State<PedidoMaterialesWidget> {
       if (!saved) {
         throw StateError('El almacenamiento rechazó los cambios.');
       }
+      await PostgresSyncService.instance.syncMaterialOrders(
+        _orders
+            .map(
+              (o) => MaterialOrderSyncEntry(
+                id: o.id,
+                batchId: o.effectiveBatchId,
+                createdAt: o.createdAt ?? DateTime.now(),
+                link: o.link,
+                material: o.material,
+                color: o.color,
+                urgency: o.urgency,
+                urgencyType: o.urgencyType,
+                urgencyDetails: o.urgencyDetails,
+                spoolGrams: o.spoolGrams,
+                cost: o.cost,
+                isConsumableOnly: o.isConsumableOnly,
+                consumableRequests: o.consumableRequests
+                    .map(
+                      (c) => (
+                        name: c.name,
+                        quantity: c.quantity,
+                        urgency: c.urgency,
+                        urgencyDetails: c.urgencyDetails,
+                        cost: c.cost,
+                      ),
+                    )
+                    .toList(),
+              ),
+            )
+            .toList(),
+      );
       _storageError = null;
     } catch (error, stackTrace) {
       debugPrint('Error al guardar los pedidos de materiales: $error');

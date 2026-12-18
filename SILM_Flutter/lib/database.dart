@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
+import 'postgres_sync_service.dart';
 
 class AppDatabase {
   static const _storageKey = 'silm_database_v1';
@@ -67,6 +68,25 @@ class AppDatabase {
       _nextRecordId =
           _records.map((record) => record.id).reduce((a, b) => a > b ? a : b) +
               1;
+    }
+
+    // Sincronizar registros locales existentes con PostgreSQL (silm_db) en segundo plano
+    _syncAllExistingToPostgres();
+  }
+
+  static Future<void> _syncAllExistingToPostgres() async {
+    final pg = PostgresSyncService.instance;
+    final invSnapshot = List<InventoryItem>.from(_inventory);
+    final extSnapshot = List<ExternalMaterial>.from(_externalMaterials);
+    final recSnapshot = List<PrintRecord>.from(_records);
+    for (final item in invSnapshot) {
+      await pg.upsertInventoryItem(item);
+    }
+    for (final ext in extSnapshot) {
+      await pg.upsertExternalMaterial(ext);
+    }
+    for (final rec in recSnapshot) {
+      await pg.upsertPrintRecord(rec);
     }
   }
 
@@ -388,7 +408,7 @@ class AppDatabase {
         requesterType: 'Estudiante',
         requesterName: 'María López',
         requesterId: 'DEMO-2401',
-        printerName: 'Bambu Lab P1S',
+        printerName: 'Bambulab A1 Mini Combo (Impresora #1)',
         printTime: '2h 18m',
         projectName: 'DEMO: Transmisión didáctica',
         notes: 'Pieza de prueba para ensamble mecánico.',
@@ -419,7 +439,7 @@ class AppDatabase {
         requesterType: 'Docente',
         requesterName: 'Carlos Ruiz',
         requesterId: 'DEMO-EMP-18',
-        printerName: 'Prusa MK4',
+        printerName: 'Bambu Lab H2C (Impresora #1)',
         printTime: '3h 42m',
         projectName: 'DEMO: Instrumentación de laboratorio',
         notes: 'Carcasa rígida con aislante flexible.',
@@ -441,7 +461,7 @@ class AppDatabase {
         customRequesterType: 'Mantenimiento',
         requesterName: 'Área de mantenimiento',
         requesterId: 'DEMO-MANT-02',
-        printerName: 'Creality K1',
+        printerName: 'Creality Ender V3 SE',
         printTime: '4h 05m',
         projectName: 'DEMO: Reparación de equipo',
       ),
@@ -462,7 +482,7 @@ class AppDatabase {
         requesterType: 'Estudiante',
         requesterName: 'Diego Pérez',
         requesterId: 'DEMO-2408',
-        printerName: 'Bambu Lab A1',
+        printerName: 'Bambulab A1 Mini Combo (Impresora #2)',
         printTime: '5h 20m',
         projectName: 'DEMO: Práctica de materiales flexibles',
       ),
@@ -483,7 +503,7 @@ class AppDatabase {
         requesterType: 'Docente',
         requesterName: 'Ana Torres',
         requesterId: 'DEMO-EMP-07',
-        printerName: 'Bambu Lab X1 Carbon',
+        printerName: 'Flashforge Creator 3 Pro',
         printTime: '6h 12m',
         projectName: 'DEMO: Protección para sensor ambiental',
         notes: 'Muestra para validar resistencia a la intemperie.',
@@ -516,6 +536,7 @@ class AppDatabase {
     record.id = _nextRecordId++;
     _records.add(record);
     await _save();
+    await PostgresSyncService.instance.upsertPrintRecord(record);
     return record.id;
   }
 
@@ -525,6 +546,7 @@ class AppDatabase {
     if (index < 0) return 0;
     _records[index] = record;
     await _save();
+    await PostgresSyncService.instance.upsertPrintRecord(record);
     return 1;
   }
 
@@ -554,6 +576,10 @@ class AppDatabase {
       }
       rethrow;
     }
+    for (final updatedItem in inventoryUpdates) {
+      await PostgresSyncService.instance.upsertInventoryItem(updatedItem);
+    }
+    await PostgresSyncService.instance.deletePrintRecord(record.id);
     return 1;
   }
 
@@ -579,6 +605,7 @@ class AppDatabase {
       _externalMaterials.removeWhere((current) => current.id == item.id);
       rethrow;
     }
+    await PostgresSyncService.instance.upsertExternalMaterial(item);
   }
 
   Future<void> keepExternalMaterialOutside(String id) async {
@@ -587,14 +614,16 @@ class AppDatabase {
     if (index < 0) throw StateError('El material externo ya no existe.');
 
     final previous = _externalMaterials[index];
-    _externalMaterials[index] =
+    final updated =
         previous.copyWith(status: ExternalMaterialStatus.keptOutside);
+    _externalMaterials[index] = updated;
     try {
       await _save();
     } catch (_) {
       _externalMaterials[index] = previous;
       rethrow;
     }
+    await PostgresSyncService.instance.upsertExternalMaterial(updated);
   }
 
   Future<void> deleteExternalMaterial(String id) async {
@@ -609,6 +638,7 @@ class AppDatabase {
       _externalMaterials.insert(index, removed);
       rethrow;
     }
+    await PostgresSyncService.instance.deleteExternalMaterial(id);
   }
 
   Future<void> moveExternalMaterialToInventory(
@@ -649,6 +679,8 @@ class AppDatabase {
       }
       rethrow;
     }
+    await PostgresSyncService.instance.deleteExternalMaterial(external.id);
+    await PostgresSyncService.instance.upsertInventoryItem(inventoryItem);
   }
 
   Future<void> insertItem(InventoryItem item) async {
@@ -656,6 +688,7 @@ class AppDatabase {
     _inventory.removeWhere((current) => current.id == item.id);
     _inventory.add(item);
     await _save();
+    await PostgresSyncService.instance.upsertInventoryItem(item);
   }
 
   Future<void> updateItem(InventoryItem item) => insertItem(item);
@@ -672,19 +705,22 @@ class AppDatabase {
     }
     if (previous.isRetired) return;
 
-    _inventory[index] = previous.copyWith(isRetired: true);
+    final retired = previous.copyWith(isRetired: true);
+    _inventory[index] = retired;
     try {
       await _save();
     } catch (_) {
       _inventory[index] = previous;
       rethrow;
     }
+    await PostgresSyncService.instance.upsertInventoryItem(retired);
   }
 
   Future<void> deleteItem(InventoryItem item) async {
     await _ensureReady();
     _inventory.removeWhere((current) => current.id == item.id);
     await _save();
+    await PostgresSyncService.instance.deleteInventoryItem(item);
   }
 
   Future<List<MaterialCatalogItem>> materialCatalog() async {
@@ -702,6 +738,7 @@ class AppDatabase {
     if (!_materials.any((current) => current.nombre == item.nombre)) {
       _materials.add(item);
       await _save();
+      await PostgresSyncService.instance.upsertMaterialCatalog(item.nombre);
     }
   }
 
@@ -710,6 +747,8 @@ class AppDatabase {
     if (!_colors.any((current) => current.nombre == item.nombre)) {
       _colors.add(item);
       await _save();
+      await PostgresSyncService.instance
+          .upsertColorCatalog(item.nombre, item.hex);
     }
   }
 

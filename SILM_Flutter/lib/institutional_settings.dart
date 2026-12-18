@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'postgres_sync_service.dart';
 import 'templates/docx_template_service.dart';
 import 'templates/template_models.dart';
 import 'templates/template_storage_service.dart';
@@ -254,6 +255,12 @@ class InstitutionalSettings {
     await prefs.setString(TemplateStorageService.keyExcelLabName, excelLabName);
     await prefs.setString(
         TemplateStorageService.keyExcelSheetTitle, excelSheetTitle);
+    await PostgresSyncService.instance.saveInstitutionalConfig(
+      config,
+      orderDefaultAsunto: orderDefaultAsunto,
+      excelLabName: excelLabName,
+      excelSheetTitle: excelSheetTitle,
+    );
   }
 
   /// Saves editable metadata specifically for the Excel control sheet.
@@ -270,6 +277,11 @@ class InstitutionalSettings {
     await prefs.setString(TemplateStorageService.keyExcelLabName, excelLabName);
     await prefs.setString(
         TemplateStorageService.keyExcelSheetTitle, excelSheetTitle);
+    await PostgresSyncService.instance.saveInstitutionalConfig(
+      toConfig(),
+      excelLabName: excelLabName,
+      excelSheetTitle: excelSheetTitle,
+    );
   }
 
   /// Saves the default subject (`asunto`) used by Pedido de Materiales.
@@ -280,6 +292,10 @@ class InstitutionalSettings {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
         TemplateStorageService.keyOrderAsunto, orderDefaultAsunto);
+    await PostgresSyncService.instance.saveInstitutionalConfig(
+      toConfig(),
+      orderDefaultAsunto: orderDefaultAsunto,
+    );
   }
 
   /// Validates and atomically replaces the active custom Word template.

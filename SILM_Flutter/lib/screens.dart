@@ -4322,13 +4322,6 @@ const List<PredefinedPrinter> predefinedPrinters = [
     maxCount: 2,
     isUnique: false,
   ),
-  PredefinedPrinter(
-    key: 'custom',
-    displayName: '+ Nueva impresora / Otra',
-    printerName: '',
-    maxCount: 100,
-    isUnique: false,
-  ),
 ];
 
 class _PrinterFormEntry {
@@ -9755,6 +9748,8 @@ class _ExportState extends State<ExportScreen> {
   late final InventoryViewModel inventory;
   bool _ownsInventory = false;
   String period = 'ACTUAL';
+  final Set<String> selectedPrinters = <String>{};
+  static const String _unassignedPrinterLabel = 'Sin impresora asignada';
   String inventoryMaterialFilter = 'TODOS';
   String inventoryStockFilter = 'TODOS'; // 'TODOS', 'BAJO', 'AGOTADO', 'OPTIMO'
   String searchQuery = '';
@@ -9828,44 +9823,170 @@ class _ExportState extends State<ExportScreen> {
     }
   }
 
+  /// Canonical list of all 10 physical printers in the laboratory.
+  List<String> get _availablePrinters {
+    final list = <String>[];
+    for (final p in predefinedPrinters) {
+      if (p.isUnique) {
+        list.add(p.printerName);
+      } else {
+        for (var u = 1; u <= p.maxCount; u++) {
+          list.add('${p.printerName} (Impresora #$u)');
+        }
+      }
+    }
+    return list;
+  }
+
+  /// Extracts individual physical printer labels from [r.printerName]
+  /// (supports multi-printer comma-separated records like "A1 Mini (Impresora #1), A1 Mini (Impresora #2)").
+  List<String> _recordPrinters(PrintRecord r) {
+    final raw = (r.printerName ?? '').trim();
+    if (raw.isEmpty) return const [_unassignedPrinterLabel];
+    final parts = raw
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return const [_unassignedPrinterLabel];
+    final canonical = _availablePrinters;
+    final resolved = <String>[];
+    for (final part in parts) {
+      final match = canonical.cast<String?>().firstWhere(
+            (c) => c!.toLowerCase() == part.toLowerCase(),
+            orElse: () => null,
+          );
+      resolved.add(match ?? part);
+    }
+    return resolved;
+  }
+
+  String _printerLabelOf(PrintRecord r) => _recordPrinters(r).join(', ');
+
+  bool _recordMatchesPrinter(PrintRecord r, String physicalPrinter) {
+    final units = _recordPrinters(r);
+    final targetLower = physicalPrinter.toLowerCase();
+    for (final u in units) {
+      final uLower = u.toLowerCase();
+      if (uLower == targetLower) return true;
+      // Legacy fallback: if a record only stored the model name without unit #,
+      // match any unit of that model.
+      if (!uLower.contains('(impresora #') &&
+          targetLower.startsWith('$uLower (')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _matchesPrintSearchAndPeriod(PrintRecord r, DateTime now) {
+    if (searchQuery.trim().isNotEmpty) {
+      final q = searchQuery.toLowerCase().trim();
+      final name = (r.projectName ?? r.pieceType).toLowerCase();
+      final cat = r.figureCategory.toLowerCase();
+      final req = (r.requesterName ?? '').toLowerCase();
+      final printer = _printerLabelOf(r).toLowerCase();
+      final mat = r.materials
+          .map((m) => '${m.type} ${m.colorName ?? ''}')
+          .join(' ')
+          .toLowerCase();
+      if (!name.contains(q) &&
+          !cat.contains(q) &&
+          !mat.contains(q) &&
+          !req.contains(q) &&
+          !printer.contains(q)) {
+        return false;
+      }
+    }
+
+    final d = DateTime.fromMillisecondsSinceEpoch(r.date);
+    if (period == 'HOY') {
+      final startOfDay = DateTime(now.year, now.month, now.day);
+      return d.isAfter(startOfDay.subtract(const Duration(seconds: 1)));
+    } else if (period == '7 DÍAS') {
+      final sevenDaysAgo = now.subtract(const Duration(days: 7));
+      return d.isAfter(sevenDaysAgo);
+    } else if (period == 'ESTE MES') {
+      final startOfMonth = DateTime(now.year, now.month, 1);
+      return d.isAfter(startOfMonth.subtract(const Duration(seconds: 1)));
+    } else if (period == 'ACTUAL' ||
+        period == 'ANTERIOR' ||
+        period.startsWith('SEM_')) {
+      final sem = AcademicSemesterInfo.getActive(period, now);
+      return r.date >= sem.startDate.millisecondsSinceEpoch &&
+          r.date <= sem.endDate.millisecondsSinceEpoch;
+    }
+    return true;
+  }
+
+  Map<String, int> get _printerCountsInScope {
+    final now = DateTime.now();
+    final counts = <String, int>{
+      for (final p in _availablePrinters) p: 0,
+    };
+    for (final r in widget.vm.allRecords) {
+      if (!_matchesPrintSearchAndPeriod(r, now)) continue;
+      for (final printer in _availablePrinters) {
+        if (_recordMatchesPrinter(r, printer)) {
+          counts[printer] = (counts[printer] ?? 0) + 1;
+        }
+      }
+    }
+    return counts;
+  }
+
+  void _togglePrinterFilter(String? printer) {
+    setState(() {
+      if (printer == null) {
+        selectedPrinters.clear();
+      } else if (selectedPrinters.contains(printer)) {
+        selectedPrinters.remove(printer);
+      } else {
+        selectedPrinters.add(printer);
+        final available = _availablePrinters;
+        if (available.isNotEmpty &&
+            available.every(selectedPrinters.contains)) {
+          selectedPrinters.clear();
+        }
+      }
+      selectedPrint
+        ..clear()
+        ..addAll(_filteredPrints.map((r) => r.id));
+    });
+  }
+
+  void _togglePrinterModelGroup(PredefinedPrinter model) {
+    final units = [
+      for (var u = 1; u <= model.maxCount; u++)
+        '${model.printerName} (Impresora #$u)',
+    ];
+    setState(() {
+      final allUnitsSelected = units.every(selectedPrinters.contains);
+      if (allUnitsSelected) {
+        selectedPrinters.removeAll(units);
+      } else {
+        selectedPrinters.addAll(units);
+        final available = _availablePrinters;
+        if (available.isNotEmpty &&
+            available.every(selectedPrinters.contains)) {
+          selectedPrinters.clear();
+        }
+      }
+      selectedPrint
+        ..clear()
+        ..addAll(_filteredPrints.map((r) => r.id));
+    });
+  }
+
   List<PrintRecord> get _filteredPrints {
     final now = DateTime.now();
     return widget.vm.allRecords.where((r) {
-      if (searchQuery.trim().isNotEmpty) {
-        final q = searchQuery.toLowerCase().trim();
-        final name = (r.projectName ?? r.pieceType).toLowerCase();
-        final cat = r.figureCategory.toLowerCase();
-        final req = (r.requesterName ?? '').toLowerCase();
-        final mat = r.materials
-            .map((m) => '${m.type} ${m.colorName ?? ''}')
-            .join(' ')
-            .toLowerCase();
-        if (!name.contains(q) &&
-            !cat.contains(q) &&
-            !mat.contains(q) &&
-            !req.contains(q)) {
-          return false;
-        }
+      if (!_matchesPrintSearchAndPeriod(r, now)) return false;
+      if (selectedPrinters.isNotEmpty &&
+          !selectedPrinters.any((p) => _recordMatchesPrinter(r, p))) {
+        return false;
       }
-
-      final d = DateTime.fromMillisecondsSinceEpoch(r.date);
-      if (period == 'HOY') {
-        final startOfDay = DateTime(now.year, now.month, now.day);
-        return d.isAfter(startOfDay.subtract(const Duration(seconds: 1)));
-      } else if (period == '7 DÍAS') {
-        final sevenDaysAgo = now.subtract(const Duration(days: 7));
-        return d.isAfter(sevenDaysAgo);
-      } else if (period == 'ESTE MES') {
-        final startOfMonth = DateTime(now.year, now.month, 1);
-        return d.isAfter(startOfMonth.subtract(const Duration(seconds: 1)));
-      } else if (period == 'ACTUAL' ||
-          period == 'ANTERIOR' ||
-          period.startsWith('SEM_')) {
-        final sem = AcademicSemesterInfo.getActive(period, now);
-        return r.date >= sem.startDate.millisecondsSinceEpoch &&
-            r.date <= sem.endDate.millisecondsSinceEpoch;
-      }
-      return true; // 'TODOS'
+      return true;
     }).toList();
   }
 
@@ -10051,6 +10172,22 @@ class _ExportState extends State<ExportScreen> {
     List<PrintRecord> prints,
     String title,
   ) async {
+    final printerScopeLabel = selectedPrinters.isEmpty
+        ? 'Todas las impresoras'
+        : (selectedPrinters.toList()..sort()).join(', ');
+    final printerTotals = <String, ({int prints, int pieces, double grams})>{};
+    for (final r in prints) {
+      final pName = _printerLabelOf(r);
+      final cur = printerTotals[pName] ?? (prints: 0, pieces: 0, grams: 0.0);
+      printerTotals[pName] = (
+        prints: cur.prints + 1,
+        pieces: cur.pieces + r.cantidad,
+        grams: cur.grams + r.totalGrams,
+      );
+    }
+    final printerSummaryRows = printerTotals.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+
     final pdf = pw.Document();
     pdf.addPage(
       pw.MultiPage(
@@ -10066,8 +10203,30 @@ class _ExportState extends State<ExportScreen> {
           ),
           pw.SizedBox(height: 4),
           pw.Text(
-            'Generado el ${DateTime.now().day.toString().padLeft(2, '0')}/${DateTime.now().month.toString().padLeft(2, '0')}/${DateTime.now().year} · Total registros seleccionados: ${prints.length}',
+            'Generado el ${DateTime.now().day.toString().padLeft(2, '0')}/${DateTime.now().month.toString().padLeft(2, '0')}/${DateTime.now().year} · Impresoras: $printerScopeLabel · Registros: ${prints.length}',
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+          ),
+          pw.SizedBox(height: 14),
+          pw.Text('RESUMEN POR IMPRESORA',
+              style:
+                  pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 6),
+          pw.TableHelper.fromTextArray(
+            headers: ['IMPRESORA', 'IMPRESIONES', 'PIEZAS', 'CONSUMO TOTAL'],
+            data: printerSummaryRows
+                .map((e) => [
+                      e.key,
+                      e.value.prints.toString(),
+                      e.value.pieces.toString(),
+                      '${e.value.grams.toStringAsFixed(1)} g',
+                    ])
+                .toList(),
+            border: null,
+            headerStyle:
+                pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9),
+            cellStyle: const pw.TextStyle(fontSize: 9),
+            cellAlignment: pw.Alignment.centerLeft,
+            headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
           ),
           pw.SizedBox(height: 14),
           pw.Text('RESUMEN POR PERIODO',
@@ -10098,11 +10257,11 @@ class _ExportState extends State<ExportScreen> {
           pw.TableHelper.fromTextArray(
             headers: [
               'FECHA',
+              'IMPRESORA',
               'PIEZA',
               'MATERIAL / COLOR',
-              'CANTIDAD',
-              'GRAMOS C/U',
-              'TOTAL GRAMOS'
+              'CANT.',
+              'TOTAL (g)'
             ],
             data: prints.map((r) {
               final matStr = r.materials.map((m) {
@@ -10117,10 +10276,10 @@ class _ExportState extends State<ExportScreen> {
                   '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
               return [
                 dateStr,
+                _printerLabelOf(r),
                 r.pieceType,
                 matStr,
                 '${r.cantidad}',
-                '${r.unitGrams.toStringAsFixed(1)} g',
                 '${r.totalGrams.toStringAsFixed(1)} g',
               ];
             }).toList(),
@@ -11503,6 +11662,7 @@ class _ExportState extends State<ExportScreen> {
                 ),
               ),
               periodDropdown,
+              if (tab == 0) _buildPrinterPopoverButton(context),
               if (tab == 1) ...[
                 SilmPopupDropdown<String>(
                   value: _availableMaterials.contains(inventoryMaterialFilter)
@@ -11724,6 +11884,392 @@ class _ExportState extends State<ExportScreen> {
     );
   }
 
+  String _shortPrinterChipLabel(String fullPrinter) {
+    final m = RegExp(r'^(.+?) \(Impresora #(\d+)\)$').firstMatch(fullPrinter);
+    if (m == null) return fullPrinter;
+    final model = m.group(1)!;
+    final num = m.group(2)!;
+    if (model.toLowerCase().contains('a1 mini')) return 'A1 Mini #$num';
+    if (model.toLowerCase().contains('h2c')) return 'H2C #$num';
+    return '$model #$num';
+  }
+
+  final GlobalKey _printerButtonKey = GlobalKey();
+
+  String _printerButtonLabel() {
+    if (selectedPrinters.isEmpty) return 'Impresoras: Todas';
+    if (selectedPrinters.length == 1) {
+      return _shortPrinterChipLabel(selectedPrinters.first);
+    }
+    return 'Impresoras (${selectedPrinters.length})';
+  }
+
+  Widget _buildPrinterPopoverButton(BuildContext context) {
+    final hasFilter = selectedPrinters.isNotEmpty;
+    return InkWell(
+      key: const ValueKey('export_printer_filter_button'),
+      onTap: () => _openPrinterSelectorPopover(context),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        key: _printerButtonKey,
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        decoration: BoxDecoration(
+          color: hasFilter
+              ? AnalyticsPalette.accentLight
+              : AnalyticsPalette.cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: hasFilter
+                ? AnalyticsPalette.accent.withValues(alpha: 0.45)
+                : AnalyticsPalette.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.print_outlined,
+              size: 14.5,
+              color: hasFilter
+                  ? AnalyticsPalette.accent
+                  : AnalyticsPalette.textSecondary,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              _printerButtonLabel(),
+              style: TextStyle(
+                color: hasFilter
+                    ? AnalyticsPalette.accentDark
+                    : AnalyticsPalette.textPrimary,
+                fontSize: 12,
+                fontWeight: hasFilter ? FontWeight.w600 : FontWeight.w500,
+                fontFamily: 'Inter',
+              ),
+            ),
+            if (hasFilter) ...[
+              const SizedBox(width: 6),
+              InkWell(
+                key: const ValueKey('export_printer_clear_btn'),
+                onTap: () => _togglePrinterFilter(null),
+                borderRadius: BorderRadius.circular(999),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 14,
+                  color: AnalyticsPalette.accentDark,
+                ),
+              ),
+            ] else ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 17,
+                color: AnalyticsPalette.textSecondary,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPrinterSelectorPopover(BuildContext context) async {
+    final counts = _printerCountsInScope;
+    final box =
+        _printerButtonKey.currentContext?.findRenderObject() as RenderBox?;
+    final screenSize = MediaQuery.sizeOf(context);
+    final position = box != null
+        ? box.localToGlobal(Offset(0, box.size.height + 6))
+        : const Offset(420, 180);
+
+    final double left = position.dx.clamp(12.0, (screenSize.width - 332).clamp(12.0, screenSize.width));
+    final double top = position.dy.clamp(12.0, (screenSize.height - 420).clamp(12.0, screenSize.height));
+
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Cerrar filtro de impresoras',
+      barrierColor: Colors.black.withValues(alpha: 0.12),
+      transitionDuration: const Duration(milliseconds: 120),
+      pageBuilder: (dlgContext, _, __) {
+        return StatefulBuilder(
+          builder: (ctx, setPopoverState) {
+            void toggleUnit(String unit) {
+              _togglePrinterFilter(unit);
+              setPopoverState(() {});
+            }
+
+            void toggleAll() {
+              _togglePrinterFilter(null);
+              setPopoverState(() {});
+            }
+
+            void toggleGroup(PredefinedPrinter model) {
+              _togglePrinterModelGroup(model);
+              setPopoverState(() {});
+            }
+
+            Widget printerRow(String fullPrinter, {String? display}) {
+              final checked = selectedPrinters.contains(fullPrinter);
+              final count = counts[fullPrinter] ?? 0;
+              return InkWell(
+                key: ValueKey('export_printer_chip_$fullPrinter'),
+                onTap: () => toggleUnit(fullPrinter),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Row(
+                    children: [
+                      _exportCheckbox(checked),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          display ?? fullPrinter,
+                          style: TextStyle(
+                            color: AnalyticsPalette.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight:
+                                checked ? FontWeight.w600 : FontWeight.w500,
+                            fontFamily: 'Inter',
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: AnalyticsPalette.track,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$count',
+                          style: TextStyle(
+                            color: AnalyticsPalette.textSecondary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: 'Inter',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return Stack(
+              children: [
+                Positioned(
+                  left: left,
+                  top: top,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Container(
+                      key: const ValueKey('export_printer_popover'),
+                      width: 344,
+                      constraints: BoxConstraints(
+                        maxHeight: (screenSize.height - top - 16).clamp(260.0, 480.0),
+                      ),
+                      decoration: BoxDecoration(
+                        color: AnalyticsPalette.cardBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AnalyticsPalette.border),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.14),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 11, 10, 8),
+                            child: Row(
+                              children: [
+                                Icon(Icons.print_outlined,
+                                    size: 15,
+                                    color: AnalyticsPalette.textSecondary),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    'Filtrar por impresora',
+                                    style: TextStyle(
+                                      color: AnalyticsPalette.textPrimary,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      fontFamily: 'Inter',
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  key: const ValueKey('export_printer_chip_all'),
+                                  onTap: toggleAll,
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    child: Text(
+                                      'Todas',
+                                      style: TextStyle(
+                                        color: AnalyticsPalette.accent,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        fontFamily: 'Inter',
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: AnalyticsPalette.border),
+                          Flexible(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (final model in predefinedPrinters)
+                                    if (model.isUnique)
+                                      printerRow(model.printerName)
+                                    else ...[
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            8, 8, 6, 2),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                model.printerName.toUpperCase(),
+                                                style: TextStyle(
+                                                  color: AnalyticsPalette
+                                                      .textSecondary,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: 0.6,
+                                                  fontFamily: 'Inter',
+                                                ),
+                                              ),
+                                            ),
+                                            InkWell(
+                                              onTap: () => toggleGroup(model),
+                                              borderRadius:
+                                                  BorderRadius.circular(5),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 2),
+                                                child: Text(
+                                                  'Todas (${model.maxCount})',
+                                                  style: TextStyle(
+                                                    color:
+                                                        AnalyticsPalette.accent,
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    fontFamily: 'Inter',
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      for (var u = 1;
+                                          u <= model.maxCount;
+                                          u += 2)
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: printerRow(
+                                                '${model.printerName} (Impresora #$u)',
+                                                display: 'Impresora #$u',
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Expanded(
+                                              child: u + 1 <= model.maxCount
+                                                  ? printerRow(
+                                                      '${model.printerName} (Impresora #${u + 1})',
+                                                      display:
+                                                          'Impresora #${u + 1}',
+                                                    )
+                                                  : const SizedBox.shrink(),
+                                            ),
+                                          ],
+                                        ),
+                                    ],
+                                ],
+                              ),
+                            ),
+                          ),
+                          Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: AnalyticsPalette.border),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  selectedPrinters.isEmpty
+                                      ? 'Mostrando todas'
+                                      : '${selectedPrinters.length} seleccionada${selectedPrinters.length == 1 ? '' : 's'}',
+                                  style: TextStyle(
+                                    color: AnalyticsPalette.textSecondary,
+                                    fontSize: 11,
+                                    fontFamily: 'Inter',
+                                  ),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.of(dlgContext).pop(),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AnalyticsPalette.accent,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 6),
+                                    minimumSize: const Size(0, 30),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Listo',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _printsTableHeader() {
     final headerStyle = TextStyle(
       color: AnalyticsPalette.textSecondary,
@@ -11800,16 +12346,47 @@ class _ExportState extends State<ExportScreen> {
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: AnalyticsPalette.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'Inter',
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            color: AnalyticsPalette.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'Inter',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.print_outlined,
+                              size: 11.5,
+                              color: AnalyticsPalette.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                _printerLabelOf(r),
+                                style: TextStyle(
+                                  color: AnalyticsPalette.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  fontFamily: 'Inter',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                   SizedBox(
